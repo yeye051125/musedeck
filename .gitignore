@@ -1,0 +1,17 @@
+# Local account data, runtime copies and build output are never committed.
+data/
+runtime/
+backups/
+*.log
+*.zip
+*.tmp
+*.user
+*.suo
+.vs/
+.idea/
+__pycache__/
+
+# Keep the intentional prebuilt launcher and switcher deliverables:
+!dist/MuseWorkbench.exe
+!switcher/dist/MuseAccountSwitcher.exe
+!runtime-payload/Muse.Root.dll
