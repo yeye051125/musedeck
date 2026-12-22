@@ -1,6 +1,6 @@
 # Third-party notices and scope
 
-Muse 多开框 is an independent, unofficial community project. It is not affiliated
+MuseDeck (Muse 多开框) is an independent, unofficial community project. It is not affiliated
 with, sponsored by, or endorsed by Meta Platforms, Inc.
 
 The MIT License in `LICENSE` applies to the original launcher source and

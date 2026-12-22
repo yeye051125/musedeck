@@ -1,14 +1,14 @@
 param(
-    [string]$InstallDir = 'D:\AI\MuseWorkbench',
+    [string]$InstallDir = 'D:\AI\MuseDeck',
     [switch]$RemoveWorkbenchData
 )
 $ErrorActionPreference = 'Stop'
 $installDir = [IO.Path]::GetFullPath($InstallDir)
-if (Get-Process -Name 'MuseWorkbench' -ErrorAction SilentlyContinue) { throw 'Close Muse 多开框 first.' }
+if (Get-Process -Name 'MuseWorkbench' -ErrorAction SilentlyContinue) { throw 'Close MuseDeck first.' }
 $shell = New-Object -ComObject WScript.Shell
 $desktop = $shell.SpecialFolders.Item('Desktop')
 $programs = [Environment]::GetFolderPath('Programs')
-$name = 'Muse ' + [char]0x591A + [char]0x5F00 + [char]0x6846
+$name = 'MuseDeck'
 foreach ($path in @((Join-Path $desktop ($name + '.lnk')), (Join-Path $programs ($name + '.lnk')))) {
     if (Test-Path -LiteralPath $path) { try { Remove-Item -LiteralPath $path -Force; Write-Host "Removed shortcut: $path" } catch { } }
 }

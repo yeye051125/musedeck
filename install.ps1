@@ -1,6 +1,6 @@
 param(
-    [string]$InstallDir = 'D:\AI\MuseWorkbench',
-    [string]$SwitcherDir = 'D:\AI\MuseAccountSwitcher',
+    [string]$InstallDir = 'D:\AI\MuseDeck',
+    [string]$SwitcherDir = 'D:\AI\MuseDeck\switcher',
     [switch]$RefreshRuntime,
     [switch]$SkipSwitcher
 )
@@ -11,7 +11,7 @@ if (-not (Test-Path -LiteralPath $built)) {
     throw 'dist\MuseWorkbench.exe was not found. Run build.ps1 first.'
 }
 if (Get-Process -Name 'MuseWorkbench' -ErrorAction SilentlyContinue) {
-    throw 'Close Muse 多开框 before installing or updating.'
+    throw 'Close MuseDeck before installing or updating.'
 }
 $installDir = [IO.Path]::GetFullPath($InstallDir)
 $runtimeDir = Join-Path $installDir 'runtime'
@@ -84,7 +84,7 @@ if (Test-Path -LiteralPath $docsSource) {
 $shell = New-Object -ComObject WScript.Shell
 $desktop = $shell.SpecialFolders.Item('Desktop')
 $programs = [Environment]::GetFolderPath('Programs')
-$name = 'Muse ' + [char]0x591A + [char]0x5F00 + [char]0x6846
+$name = 'MuseDeck'
 foreach ($path in @((Join-Path $desktop ($name + '.lnk')), (Join-Path $programs ($name + '.lnk')))) {
     $shortcut = $shell.CreateShortcut($path)
     $shortcut.TargetPath = $target

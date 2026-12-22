@@ -83,7 +83,7 @@ namespace MuseLaunchpad
 
         public LauncherForm()
         {
-            Text = "Muse 多开框";
+            Text = "MuseDeck · Muse 多开框";
             BackColor = BgBottom;
             ForeColor = TextMain;
             FormBorderStyle = FormBorderStyle.None;
@@ -157,7 +157,7 @@ namespace MuseLaunchpad
 
             tray = new NotifyIcon();
             try { tray.Icon = Icon; } catch { }
-            tray.Text = "Muse 多开框";
+            tray.Text = "MuseDeck";
             trayMenu.Renderer = new ToolStripProfessionalRenderer(new DarkColors());
             trayMenu.BackColor = Color.FromArgb(24, 31, 45);
             trayMenu.ForeColor = TextMain;
@@ -549,7 +549,7 @@ namespace MuseLaunchpad
                     if (!trayHintShown)
                     {
                         trayHintShown = true;
-                        try { tray.ShowBalloonTip(2200, "Muse 多开框", "多开框已收起，官方账号和窗口继续在线。双击托盘图标即可恢复。", ToolTipIcon.Info); } catch { }
+                        try { tray.ShowBalloonTip(2200, "MuseDeck", "多开框已收起，官方账号和窗口继续在线。双击托盘图标即可恢复。", ToolTipIcon.Info); } catch { }
                     }
                 }
             }
@@ -772,7 +772,7 @@ namespace MuseLaunchpad
                 using (var clip = Round(r, 7f)) { g.SetClip(clip); g.DrawImage(logo, r); }
                 g.Restore(st);
             }
-            using (var b = new SolidBrush(Color.FromArgb(214, 224, 239))) g.DrawString("Muse 多开框", fButton, b, 57, 12);
+            using (var b = new SolidBrush(Color.FromArgb(214, 224, 239))) g.DrawString("MuseDeck", fButton, b, 57, 12);
             // Tool buttons
             if (!state.MiniMode)
             {
@@ -983,8 +983,8 @@ namespace MuseLaunchpad
                 g.DrawImage(logo, r);
                 g.Restore(st);
             }
-            using (var b = new SolidBrush(TextMain)) g.DrawString("Muse 多开框", fTitle, b, 96, 24);
-            using (var b = new SolidBrush(TextDim)) g.DrawString("官方 Windows 独立窗口  ·  点击账号打开或唤回", fSubtitle, b, 98, 59);
+            using (var b = new SolidBrush(TextMain)) g.DrawString("MuseDeck", fTitle, b, 96, 24);
+            using (var b = new SolidBrush(TextDim)) g.DrawString("Muse 多开框  ·  官方 Windows 独立窗口  ·  点击账号打开或唤回", fSubtitle, b, 98, 59);
 
             int warm = WarmCount;
             string pillText = warm > 0 ? warm + " 个账号在线" : "全部休眠";
@@ -1643,8 +1643,8 @@ namespace MuseLaunchpad
         string BuildDiagnosticReport()
         {
             var sb = new System.Text.StringBuilder();
-            sb.AppendLine("Muse 多开框诊断报告  " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
-            sb.AppendLine("程序版本：独立多开框 2.0（官方窗口直启，无内嵌）");
+            sb.AppendLine("MuseDeck 诊断报告  " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
+            sb.AppendLine("程序版本：MuseDeck 2.2.0 · Muse 多开框（官方窗口直启，无内嵌）");
             sb.AppendLine("多开运行副本：" + Maintenance.RuntimeVersion());
             sb.AppendLine("热账号上限：" + state.MaxWarm + "   在线：" + WarmCount + "   估算内存：" + (memoryMb >= 0 ? memoryMb + " MB" : "休眠"));
             sb.AppendLine("自动重试：" + (state.AutoRetry ? "开" : "关") + "   后台休眠：" + (state.IdleMinutes > 0 ? state.IdleMinutes + " 分钟" : "关") + "   全局快捷键：" + (state.HotkeysEnabled ? (hotkeysRegistered ? "已注册" : "部分未注册") : "关"));

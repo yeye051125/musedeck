@@ -1,19 +1,19 @@
-# Muse 多开框
+# MuseDeck · Muse 多开框
 
-> **不是内嵌，不是截图，也不是网页版。** 每个账号都是自己的、真正的官方 Windows 版 Muse 独立窗口。
+> **MuseDeck** is the English name of **Muse 多开框** — a native Windows multi-account launcher for Muse. 不是内嵌，不是截图，也不是网页版。每个账号都是自己的、真正的官方 Windows 版 Muse 独立窗口。
 
-[![GitHub stars](https://img.shields.io/github/stars/yeye051125/muse-workbench?style=social)](https://github.com/yeye051125/muse-workbench/stargazers)
-[![Release](https://img.shields.io/github/v/release/yeye051125/muse-workbench?color=5B9AFF&label=release)](https://github.com/yeye051125/muse-workbench/releases/latest)
+[![GitHub stars](https://img.shields.io/github/stars/yeye051125/musedeck?style=social)](https://github.com/yeye051125/musedeck/stargazers)
+[![Release](https://img.shields.io/github/v/release/yeye051125/musedeck?color=5B9AFF&label=release)](https://github.com/yeye051125/musedeck/releases/latest)
 ![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011%20x64-2563EB)
 ![Built with](https://img.shields.io/badge/built%20with-C%23%20WinForms-512BD4)
 
-**如果它让你少点几次切换、少等几秒启动，欢迎点一下右上角的 ⭐ [Star](https://github.com/yeye051125/muse-workbench/stargazers)。** 不用注册额外服务，一个 Star 就能让更多正在用 Muse 桌面版的人看到它。
+**如果它让你少点几次切换、少等几秒启动，欢迎点一下右上角的 ⭐ [Star](https://github.com/yeye051125/musedeck/stargazers)。** 不用注册额外服务，一个 Star 就能让更多正在用 Muse 桌面版的人看到它。
 
 ![Muse 多开框主界面](docs/launcher-preview.png)
 
 ## 这是什么
 
-**Muse 多开框**是一个本地 Windows 桌面工具，用来同时管理多个官方 Muse 账号，并且让它们**同时在线、各自拥有独立的原生官方窗口**。
+**MuseDeck（中文名：Muse 多开框）**是一个本地 Windows 桌面工具，用来同时管理多个官方 Muse 账号，并且让它们**同时在线、各自拥有独立的原生官方窗口**。
 
 点一个还没启动的账号，它用这个账号自己的独立数据目录冷启动官方 Muse；点一个已经在线的账号，它把那个账号原有的官方窗口唤到前台，不重启、不重复开。多开框自己不承载聊天、不截图、不录制，也不读取官方窗口里的内容。
 
@@ -24,17 +24,17 @@
 不想自己敲命令？把下面这段直接复制给能操作你电脑的 AI（Codex、Claude Code、DeepSeek Harness、ChatGPT 桌面代理等），它会读仓库、检查环境、构建、安装并验证。
 
 ```text
-请帮我在这台 Windows 电脑上安装 GitHub 仓库 yeye051125/muse-workbench 的「Muse 多开框」，并按照仓库 README 验证。
+请帮我在这台 Windows 电脑上安装 GitHub 仓库 yeye051125/musedeck 的 MuseDeck（Muse 多开框），并按照仓库 README 验证。
 
 我的环境：Windows 10/11 x64，已经从 Microsoft Store 安装并至少登录过一次官方 Meta Muse 6.36.100.0。
 
 请这样做：
 1. 先读取仓库 README，核对系统、官方 Muse 版本和前置条件。不要假装成功；遇到版本不匹配就停下并告诉我具体错误。
-2. 把仓库克隆或下载到 D:\AI\muse-workbench-source（这是源码，不要直接装进源码目录）。需要下载工具时也放在 D:\AI。
+2. 把仓库克隆或下载到 D:\AI\musedeck-source（这是源码，不要直接装进源码目录）。需要下载工具时也放在 D:\AI。
 3. 在源码目录用 PowerShell 运行 build.ps1；编译成功后运行：
-   install.ps1 -InstallDir "D:\AI\MuseWorkbench" -SwitcherDir "D:\AI\MuseAccountSwitcher"
+   install.ps1 -InstallDir "D:\AI\MuseDeck" -SwitcherDir "D:\AI\MuseDeck\switcher"
 4. 程序和账号数据都留在 D 盘。不要添加开机自启动，不要修改或卸载官方 Muse，不要上传或读取我的聊天内容、登录令牌和账号数据目录。
-5. 验证安装目录有 MuseWorkbench.exe、runtime\Muse.Root.exe、.portable-data 和 data 数据目录规划；验证桌面和开始菜单出现「Muse 多开框」「Muse 账号切换」快捷方式；启动后确认 MuseWorkbench 进程响应、能看到主界面。
+5. 验证安装目录有 MuseWorkbench.exe、runtime\Muse.Root.exe、.portable-data 和 data 数据目录规划；验证桌面和开始菜单出现「MuseDeck」「Muse 账号切换」快捷方式；启动后确认 MuseWorkbench 进程响应、能看到主界面。
 6. 最后告诉我：怎么添加第二个账号、为什么登录必须由我本人在官方页面完成、以及关闭多开框时三个选项分别会发生什么。不要替我输入密码或完成验证码。
 ```
 
@@ -54,8 +54,8 @@ AI 负责的是**下载、构建、安装、排错和解释**。Muse 账号登�
 ### 从源码安装（推荐给 AI 或开发者）
 
 ```powershell
-git clone https://github.com/yeye051125/muse-workbench.git D:\AI\muse-workbench-source
-cd D:\AI\muse-workbench-source
+git clone https://github.com/yeye051125/musedeck.git D:\AI\musedeck-source
+cd D:\AI\musedeck-source
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
 ```
@@ -64,27 +64,27 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
 
 | 内容 | 默认位置 |
 | --- | --- |
-| 多开框程序和独立运行时 | `D:\AI\MuseWorkbench` |
-| 多开框账号数据、日志、备份 | `D:\AI\MuseWorkbench\data` |
-| 内置的原 Muse 账号切换器 | `D:\AI\MuseAccountSwitcher` |
+| 多开框程序和独立运行时 | `D:\AI\MuseDeck` |
+| 多开框账号数据、日志、备份 | `D:\AI\MuseDeck\data` |
+| 内置的原 Muse 账号切换器 | `D:\AI\MuseDeck\switcher` |
 
 想换目录可以显式传参：
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 `
-  -InstallDir "D:\Apps\MuseWorkbench" -SwitcherDir "D:\Apps\MuseAccountSwitcher"
+  -InstallDir "D:\Apps\MuseDeck" -SwitcherDir "D:\Apps\MuseDeck\switcher"
 ```
 
-也可以从 [Releases](https://github.com/yeye051125/muse-workbench/releases/latest) 下载完整压缩包，解压到 D 盘后运行里面的 `install.ps1`。仓库里的 `dist\MuseWorkbench.exe` 是可直接运行的预构建程序。
+也可以从 [Releases](https://github.com/yeye051125/musedeck/releases/latest) 下载完整压缩包，解压到 D 盘后运行里面的 `install.ps1`。仓库里的 `dist\MuseWorkbench.exe` 是可直接运行的预构建程序。
 
 安装完成后，桌面和开始菜单会出现：
 
-- **Muse 多开框**：日常使用的管理器；
+- **MuseDeck**：日常使用的多开管理器（中文名仍叫「Muse 多开框」）；
 - **Muse 账号切换**／桌面 **Muse**：添加账号、保存登录快照时使用的原切换器。
 
 ## 第一次使用
 
-1. **打开「Muse 多开框」**。如果这台电脑的原切换器里已经有账号，多开框会自动读取并导入，只复制新增账号的独立副本，不改原切换器。
+1. **打开「MuseDeck」**。如果这台电脑的原切换器里已经有账号，多开框会自动读取并导入，只复制新增账号的独立副本，不改原切换器。
 2. **还没有账号时点左下角「添加账号」**。它会打开内置的「Muse 账号切换器」；按提示把当前登录保存为第一个账号，或点「添加新账号」，在弹出的官方 Muse 登录页由你本人完成登录。保存后回到多开框，新账号会自动出现。
 3. **点账号卡片**。离线账号会显示琥珀色转圈并冷启动真正的官方 Muse，通常 1 秒左右出现独立窗口；在线账号点一下就把它的官方窗口带到前台。
 4. **再点其他冷账号就会多开**。默认最多同时在线 2 个账号，达到上限时会自动休眠最久没用的未固定账号，再启动新账号。它的登录数据不会丢，下次点开继续用。
@@ -224,7 +224,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 `
 ## 目录结构
 
 ```text
-muse-workbench/
+musedeck/
 ├─ src/                     # 多开框 C# WinForms 源码
 │  ├─ Core.cs               # 状态模型、安装路径、旧切换器自动导入
 │  ├─ InstanceManager.cs    # 官方实例冷启动、唤回、退出诊断、窗口外层控制
@@ -264,7 +264,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\uninstall.ps1
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\uninstall.ps1 -RemoveWorkbenchData
 ```
 
-卸载不会卸载官方 Muse，也不会修改原切换器保存的快照。内置切换器在 `D:\AI\MuseAccountSwitcher`，可单独保留或移除。
+卸载不会卸载官方 Muse，也不会修改原切换器保存的快照。内置切换器在 `D:\AI\MuseDeck\switcher`，可单独保留或移除。
 
 ## 已实测
 
@@ -279,8 +279,8 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\uninstall.ps1 -RemoveW
 
 如果这个工具帮到了你：
 
-1. 点页面右上角的 **Star**，或者打开 [Stargazers](https://github.com/yeye051125/muse-workbench/stargazers)；
-2. 遇到问题时到 [Issues](https://github.com/yeye051125/muse-workbench/issues) 描述 Windows 版本、官方 Muse 版本和复现步骤，**不要贴账号令牌、聊天截图或完整数据目录**；
+1. 点页面右上角的 **Star**，或者打开 [Stargazers](https://github.com/yeye051125/musedeck/stargazers)；
+2. 遇到问题时到 [Issues](https://github.com/yeye051125/musedeck/issues) 描述 Windows 版本、官方 Muse 版本和复现步骤，**不要贴账号令牌、聊天截图或完整数据目录**；
 3. 分享给其他在用 Muse 桌面版的人。
 
 ## 许可与第三方说明
