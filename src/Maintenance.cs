@@ -26,7 +26,7 @@ namespace MuseLaunchpad
         public static string CreateBackup(string id)
         {
             string data = AppPaths.ProfileDir(id);
-            if (!Directory.Exists(data)) throw new DirectoryNotFoundException("该账号还没有可备份的数据目录。");
+            if (!Directory.Exists(data)) throw new DirectoryNotFoundException(Loc.T("该账号还没有可备份的数据目录。", "This account has no data directory to back up yet."));
             string dir = DirFor(id);
             Directory.CreateDirectory(dir);
             string stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
@@ -42,7 +42,7 @@ namespace MuseLaunchpad
         public static string RestoreLatest(string id)
         {
             var backups = ListBackups(id);
-            if (backups.Count == 0) throw new FileNotFoundException("这个账号还没有备份。");
+            if (backups.Count == 0) throw new FileNotFoundException(Loc.T("这个账号还没有备份。", "This account has no backups yet."));
             string zip = backups[0];
             string data = AppPaths.ProfileDir(id);
             string temp = data + ".restore-" + Guid.NewGuid().ToString("N");
@@ -67,7 +67,7 @@ namespace MuseLaunchpad
 
         public static string RuntimeVersion()
         {
-            try { return FileVersionInfo.GetVersionInfo(AppPaths.RuntimeExe).FileVersion; } catch { return "未知"; }
+            try { return FileVersionInfo.GetVersionInfo(AppPaths.RuntimeExe).FileVersion; } catch { return Loc.T("未知", "Unknown"); }
         }
 
         public static string OfficialVersionCheck(out bool compatible)
@@ -85,10 +85,10 @@ namespace MuseLaunchpad
                     if (ver.Length > 0 && string.CompareOrdinal(ver, found) > 0) found = ver;
                 }
             }
-            catch (Exception ex) { return "多开运行副本：Muse " + runtime + "\r\n无法枚举官方安装目录：" + ex.Message; }
+            catch (Exception ex) { return Loc.T("多开运行副本：Muse ", "Multi-instance runtime: Muse ") + runtime + Loc.T("\r\n无法枚举官方安装目录：", "\r\nCould not enumerate the official install directory: ") + ex.Message; }
             compatible = found.Length > 0 && found.StartsWith(runtime.Trim());
-            if (found.Length == 0) return "多开运行副本：Muse " + runtime + "\r\n没有找到官方 MSIX 安装目录。";
-            return "多开运行副本：Muse " + runtime + "\r\n本机官方 MSIX：Muse " + found + "\r\n" + (compatible ? "✓ 版本匹配，可继续使用当前多开副本。" : "⚠ 官方版本与多开副本不一致，建议先备份并验证兼容性，不要直接覆盖正在运行的副本。");
+            if (found.Length == 0) return Loc.T("多开运行副本：Muse ", "Multi-instance runtime: Muse ") + runtime + Loc.T("\r\n没有找到官方 MSIX 安装目录。", "\r\nThe official MSIX installation was not found.");
+            return Loc.T("多开运行副本：Muse ", "Multi-instance runtime: Muse ") + runtime + Loc.T("\r\n本机官方 MSIX：Muse ", "\r\nInstalled official MSIX: Muse ") + found + "\r\n" + (compatible ? Loc.T("✓ 版本匹配，可继续使用当前多开副本。", "✓ Versions match. The current multi-instance runtime is compatible.") : Loc.T("⚠ 官方版本与多开副本不一致，建议先备份并验证兼容性，不要直接覆盖正在运行的副本。", "⚠ The official and runtime versions differ. Back up first and verify compatibility; do not overwrite a running runtime."));
         }
     }
 }

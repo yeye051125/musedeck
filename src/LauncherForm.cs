@@ -83,7 +83,7 @@ namespace MuseLaunchpad
 
         public LauncherForm()
         {
-            Text = "MuseDeck · Muse 多开框";
+            Text = "MuseDeck";
             BackColor = BgBottom;
             ForeColor = TextMain;
             FormBorderStyle = FormBorderStyle.None;
@@ -112,6 +112,8 @@ namespace MuseLaunchpad
             manager = new InstanceManager();
             int adopted = manager.AdoptRecorded();
             state = StateStore.Load();
+            Loc.SetLanguage(state.Language);
+            Text = Loc.T("MuseDeck · Muse 多开框", "MuseDeck");
             int imported = StateStore.ImportNewAccounts(state);
             if (imported > 0) AppPaths.Log("INFO", "启动时导入新账号 " + imported);
             foreach (var a in state.Accounts) views.Add(new AccountView(a));
@@ -142,7 +144,7 @@ namespace MuseLaunchpad
             searchBox.Font = new Font("Microsoft YaHei UI", 9.5f, FontStyle.Regular);
             searchBox.TabStop = false;
             searchBox.Visible = false;
-            searchBox.Text = "搜索名称或标签…";
+            searchBox.Text = Loc.T("搜索名称或标签…", "Search name or tag…");
             searchPlaceholder = true;
             searchBox.Enter += delegate { if (searchPlaceholder) { searchPlaceholder = false; searchBox.Text = ""; searchBox.ForeColor = TextMain; } };
             searchBox.Leave += delegate { if (!searchPlaceholder && searchBox.TextLength == 0) RestoreSearchPlaceholder(); };
@@ -737,7 +739,7 @@ namespace MuseLaunchpad
             }
         }
 
-        static readonly string[] ToolIds = { "search", "topmost", "mini", "layout", "more" };
+        static readonly string[] ToolIds = { "search", "topmost", "mini", "layout", "lang", "more" };
         RectangleF TitleToolRect(string id, int index)
         {
             float w = ClientSize.Width;
@@ -756,11 +758,12 @@ namespace MuseLaunchpad
         }
         string TitleTooltip(string id)
         {
-            if (id == "search") return "搜索账号  Ctrl+F";
-            if (id == "topmost") return state.AlwaysOnTop ? "取消窗口置顶" : "多开框置顶";
-            if (id == "mini") return state.MiniMode ? "展开完整多开框" : "切换迷你悬浮条";
-            if (id == "layout") return "平铺当前在线的官方窗口";
-            if (id == "more") return "更多工具";
+            if (id == "search") return Loc.T("搜索账号  Ctrl+F", "Search accounts  Ctrl+F");
+            if (id == "topmost") return state.AlwaysOnTop ? Loc.T("取消窗口置顶", "Stop keeping MuseDeck on top") : Loc.T("多开框置顶", "Keep MuseDeck on top");
+            if (id == "mini") return state.MiniMode ? Loc.T("展开完整多开框", "Expand full MuseDeck") : Loc.T("切换迷你悬浮条", "Switch to mini floating bar");
+            if (id == "layout") return Loc.T("平铺当前在线的官方窗口", "Tile running official windows");
+            if (id == "lang") return Loc.T("Switch to English interface", "切换到中文界面");
+            if (id == "more") return Loc.T("更多工具", "More tools");
             return null;
         }
         void DrawTitleBar(Graphics g)
@@ -772,7 +775,7 @@ namespace MuseLaunchpad
                 using (var clip = Round(r, 7f)) { g.SetClip(clip); g.DrawImage(logo, r); }
                 g.Restore(st);
             }
-            using (var b = new SolidBrush(Color.FromArgb(214, 224, 239))) g.DrawString("MuseDeck", fButton, b, 57, 12);
+            using (var b = new SolidBrush(Color.FromArgb(214, 224, 239))) Txt(g, "MuseDeck", fButton, b, 57, 12);
             // Tool buttons
             if (!state.MiniMode)
             {
@@ -797,6 +800,7 @@ namespace MuseLaunchpad
                         }
                         else if (id == "mini") { DrawRound(g, p, new RectangleF(cx - 7, cy - 5, 14, 10), 2.5f); g.DrawLine(p, cx + 2, cy, cx + 5, cy); }
                         else if (id == "layout") { DrawRound(g, p, new RectangleF(cx - 7, cy - 6, 6, 12), 1.5f); DrawRound(g, p, new RectangleF(cx + 1, cy - 6, 6, 12), 1.5f); }
+                        else if (id == "lang") { g.DrawEllipse(p, cx - 7, cy - 7, 14, 14); g.DrawLine(p, cx - 7, cy, cx + 7, cy); g.DrawEllipse(p, cx - 3.2f, cy - 7, 6.4f, 14); }
                         else { g.FillEllipse(b, cx - 6.5f, cy - 1.5f, 3, 3); g.FillEllipse(b, cx - 1.5f, cy - 1.5f, 3, 3); g.FillEllipse(b, cx + 3.5f, cy - 1.5f, 3, 3); }
                     }
                 }
@@ -813,11 +817,11 @@ namespace MuseLaunchpad
             DrawCaptionButton(g, "close", new RectangleF(w - 46, 0, 46, TitleHeight));
             if (!string.IsNullOrEmpty(titleHover) && TitleTooltip(titleHover) != null && Visible)
             {
-                string tip = TitleTooltip(titleHover); var sz = g.MeasureString(tip, fTiny);
+                string tip = TitleTooltip(titleHover); var sz = Msr(g, tip, fTiny);
                 float tw = sz.Width + 20; float tx = (float)Fx.Clamp(PointToClient(Cursor.Position).X - tw / 2, 8, w - tw - 8); float ty = TitleHeight + 5;
                 using (var b = new SolidBrush(Color.FromArgb(246, 24, 33, 49))) Fill(g, b, new RectangleF(tx, ty, tw, 28), 8f);
                 using (var p = new Pen(Color.FromArgb(56, 75, 104))) DrawRound(g, p, new RectangleF(tx, ty, tw, 28), 8f);
-                using (var b = new SolidBrush(Color.FromArgb(220, 230, 243))) g.DrawString(tip, fTiny, b, tx + 10, ty + 6);
+                using (var b = new SolidBrush(Color.FromArgb(220, 230, 243))) Txt(g, tip, fTiny, b, tx + 10, ty + 6);
             }
         }
         void DrawCaptionButton(Graphics g, string id, RectangleF r)
@@ -892,8 +896,8 @@ namespace MuseLaunchpad
                 Fill(g, ib, new RectangleF(emblem.X + 14, emblem.Y + 11, 4.2f, 18), 2.1f);
                 Fill(g, ib, new RectangleF(emblem.X + 22, emblem.Y + 11, 4.2f, 18), 2.1f);
             }
-            using (var b = new SolidBrush(Color.FromArgb((int)(250 * alpha), 240, 245, 252))) g.DrawString("还有 " + WarmCount + " 个官方账号在线", fSheetTitle, b, sheet.X + 82, sheet.Y + 24);
-            using (var b = new SolidBrush(Color.FromArgb((int)(208 * alpha), 154, 170, 194))) g.DrawString("关闭多开框前，选择如何处理它们", fSheetSub, b, sheet.X + 83, sheet.Y + 56);
+            using (var b = new SolidBrush(Color.FromArgb((int)(250 * alpha), 240, 245, 252))) Txt(g, "还有 " + WarmCount + " 个官方账号在线", fSheetTitle, b, sheet.X + 82, sheet.Y + 24);
+            using (var b = new SolidBrush(Color.FromArgb((int)(208 * alpha), 154, 170, 194))) Txt(g, "关闭多开框前，选择如何处理它们", fSheetSub, b, sheet.X + 83, sheet.Y + 56);
 
             DrawSheetOption(g, tray, "tray", "最小化到托盘", "账号保持在线，随时从托盘唤回", true, alpha, sheetTrayHover.Value, sheetTrayPress.Value);
             DrawSheetOption(g, exit, "exit", "退出全部账号", "结束后台官方实例并关闭多开框", false, alpha, sheetExitHover.Value, sheetExitPress.Value);
@@ -901,8 +905,8 @@ namespace MuseLaunchpad
             var cr = new RectangleF(cancel.X + cancel.Width * (1 - cp) / 2, cancel.Y + cancel.Height * (1 - cp) / 2, cancel.Width * cp, cancel.Height * cp);
             using (var cb = new SolidBrush(Color.FromArgb((int)((24 + 24 * ch) * alpha), 148, 163, 184))) Fill(g, cb, cr, 11f);
             using (var p = new Pen(Color.FromArgb((int)((46 + 38 * ch) * alpha), 148, 163, 184), 1f)) DrawRound(g, p, cr, 11f);
-            string ct = "取消，返回多开框"; var csz = g.MeasureString(ct, fStatus);
-            using (var b = new SolidBrush(Fx.Fade(Fx.Mix(TextDim, TextMain, ch), alpha))) g.DrawString(ct, fStatus, b, cr.X + (cr.Width - csz.Width) / 2, cr.Y + 9);
+            string ct = "取消，返回多开框"; var csz = Msr(g, ct, fStatus);
+            using (var b = new SolidBrush(Fx.Fade(Fx.Mix(TextDim, TextMain, ch), alpha))) Txt(g, ct, fStatus, b, cr.X + (cr.Width - csz.Width) / 2, cr.Y + 9);
             g.Restore(saved);
         }
 
@@ -935,8 +939,8 @@ namespace MuseLaunchpad
                     g.DrawLine(ip, ix, iy - 4, ix, iy + 1); g.DrawLine(ip, ix, iy + 1, ix + 4, iy + 3);
                 }
             }
-            using (var b = new SolidBrush(Color.FromArgb((int)(244 * alpha), primary ? 232 : 253, primary ? 242 : 223, primary ? 250 : 226))) g.DrawString(title, fButton, b, r.X + 68, r.Y + 10);
-            using (var b = new SolidBrush(Fx.Fade(primary ? Color.FromArgb(148, 173, 192) : Color.FromArgb(183, 153, 165), alpha))) g.DrawString(desc, fTiny, b, r.X + 68, r.Y + 34);
+            using (var b = new SolidBrush(Color.FromArgb((int)(244 * alpha), primary ? 232 : 253, primary ? 242 : 223, primary ? 250 : 226))) Txt(g, title, fButton, b, r.X + 68, r.Y + 10);
+            using (var b = new SolidBrush(Fx.Fade(primary ? Color.FromArgb(148, 173, 192) : Color.FromArgb(183, 153, 165), alpha))) Txt(g, desc, fTiny, b, r.X + 68, r.Y + 34);
             // Chevron glides on hover.
             using (var pn = new Pen(Fx.Fade(Fx.Mix(Color.FromArgb(113, 135, 160), accent, hover), alpha), 1.65f))
             {
@@ -950,7 +954,7 @@ namespace MuseLaunchpad
         {
             cardRects.Clear();
             float w = ClientSize.Width; int count = Math.Min(views.Count, 5);
-            if (count == 0) { using (var b = new SolidBrush(TextMute)) { string t = "还没有账号"; g.DrawString(t, fEmptySub, b, w / 2 - g.MeasureString(t, fEmptySub).Width / 2, TitleHeight + 34); } return; }
+            if (count == 0) { using (var b = new SolidBrush(TextMute)) { string t = "还没有账号"; Txt(g, t, fEmptySub, b, w / 2 - Msr(g, t, fEmptySub).Width / 2, TitleHeight + 34); } return; }
             float slot = w / (float)count;
             for (int i = 0; i < count; i++)
             {
@@ -959,14 +963,14 @@ namespace MuseLaunchpad
                 cardRects[v.Account.Id] = new RectangleF(cx - slot / 2 + 4, TitleHeight + 6, slot - 8, ClientSize.Height - TitleHeight - 8);
                 using (var grad = new LinearGradientBrush(new RectangleF(cx - rad - 1, cy - rad - 1, rad * 2 + 2, rad * 2 + 2), Fx.Mix(accent, Color.White, .17), Fx.Mix(accent, Color.Black, .15), 55f)) g.FillEllipse(grad, cx - rad, cy - rad, rad * 2, rad * 2);
                 if (v.Selected.Value > .03) using (var p = new Pen(Fx.Alpha(accent, v.Selected.Value), 2.2f)) g.DrawEllipse(p, cx - rad - 3, cy - rad - 3, rad * 2 + 6, rad * 2 + 6);
-                string num = (i + 1).ToString(); var ns = g.MeasureString(num, fNum);
-                using (var b = new SolidBrush(Color.White)) g.DrawString(num, fNum, b, cx - ns.Width / 2, cy - ns.Height / 2 - 1);
+                string num = (i + 1).ToString(); var ns = Msr(g, num, fNum);
+                using (var b = new SolidBrush(Color.White)) Txt(g, num, fNum, b, cx - ns.Width / 2, cy - ns.Height / 2 - 1);
                 Color dc = StatusColor(st, v.Account.Id == selectedId);
                 using (var b = new SolidBrush(Color.FromArgb(18, 26, 40))) g.FillEllipse(b, cx + rad * .68f - 3.5f, cy + rad * .68f + 3.5f, 13.5f, 13.5f);
                 using (var b = new SolidBrush(dc)) g.FillEllipse(b, cx + rad * .68f, cy + rad * .68f, 7, 7);
                 string name = v.Account.DisplayName; if (name.Length > 7) name = name.Substring(0, 7) + "…";
-                var sz = g.MeasureString(name, fTiny);
-                using (var b = new SolidBrush(v.Selected.Value > .5 ? TextMain : TextDim)) g.DrawString(name, fTiny, b, cx - sz.Width / 2, TitleHeight + 66);
+                var sz = Msr(g, name, fTiny);
+                using (var b = new SolidBrush(v.Selected.Value > .5 ? TextMain : TextDim)) Txt(g, name, fTiny, b, cx - sz.Width / 2, TitleHeight + 66);
             }
         }
 
@@ -983,12 +987,12 @@ namespace MuseLaunchpad
                 g.DrawImage(logo, r);
                 g.Restore(st);
             }
-            using (var b = new SolidBrush(TextMain)) g.DrawString("MuseDeck", fTitle, b, 96, 24);
-            using (var b = new SolidBrush(TextDim)) g.DrawString("Muse 多开框  ·  官方 Windows 独立窗口  ·  点击账号打开或唤回", fSubtitle, b, 98, 59);
+            using (var b = new SolidBrush(TextMain)) Txt(g, "MuseDeck", fTitle, b, 96, 24);
+            using (var b = new SolidBrush(TextDim)) Txt(g, "Muse 多开框  ·  官方 Windows 独立窗口  ·  点击账号打开或唤回", fSubtitle, b, 98, 59);
 
             int warm = WarmCount;
             string pillText = warm > 0 ? warm + " 个账号在线" : "全部休眠";
-            var sz = g.MeasureString(pillText, fSmall);
+            var sz = Msr(g, pillText, fSmall);
             float pw = sz.Width + 42f, ph = 32f, px = w - 28 - pw, py = 37f;
             double om = Fx.Clamp01(onlineMix.Value), op = onlinePulse.Value;
             float ps = (float)(1 + .085 * op); float pcx = px + pw / 2f, pcy = py + ph / 2f;
@@ -997,7 +1001,7 @@ namespace MuseLaunchpad
             using (var p = new Pen(Fx.Mix(Color.FromArgb(42, 60, 82), Color.FromArgb(68, 52, 211, 153), om), 1f)) DrawRound(g, p, pillRect, 16f);
             if (op > .02) using (var halo = new Pen(Fx.Alpha(Good, op * .28), 2.2f)) DrawRound(g, halo, pillRect, 16f);
             using (var b = new SolidBrush(Fx.Mix(TextMute, Good, om))) g.FillEllipse(b, px + 13, py + 12, 8, 8);
-            using (var b = new SolidBrush(Fx.Mix(TextDim, Color.FromArgb(167, 243, 208), om))) g.DrawString(pillText, fSmall, b, px + 27, py + 7);
+            using (var b = new SolidBrush(Fx.Mix(TextDim, Color.FromArgb(167, 243, 208), om))) Txt(g, pillText, fSmall, b, px + 27, py + 7);
             using (var p = new Pen(Color.FromArgb(31, 44, 64), 1f)) g.DrawLine(p, 28, 96, w - 28, 96);
             if (searchAnim.Value > 0.02)
             {
@@ -1024,16 +1028,16 @@ namespace MuseLaunchpad
                 float cy = (ListTop + bottom) / 2f - 24;
                 string a = "还没有账号";
                 string s = "点击下方「添加账号」，用原切换器登录后会出现在这里";
-                using (var b = new SolidBrush(TextMain)) g.DrawString(a, fEmptyTitle, b, w / 2f - g.MeasureString(a, fEmptyTitle).Width / 2f, cy);
-                using (var b = new SolidBrush(TextMute)) g.DrawString(s, fEmptySub, b, w / 2f - g.MeasureString(s, fEmptySub).Width / 2f, cy + 38);
+                using (var b = new SolidBrush(TextMain)) Txt(g, a, fEmptyTitle, b, w / 2f - Msr(g, a, fEmptyTitle).Width / 2f, cy);
+                using (var b = new SolidBrush(TextMute)) Txt(g, s, fEmptySub, b, w / 2f - Msr(g, s, fEmptySub).Width / 2f, cy + 38);
                 return;
             }
             if (shown.Count == 0)
             {
                 string a = "没有找到匹配的账号";
                 string s = "换一个名称或标签关键词，或按 Esc 关闭搜索";
-                using (var b = new SolidBrush(TextDim)) g.DrawString(a, fEmptyTitle, b, w / 2f - g.MeasureString(a, fEmptyTitle).Width / 2f, (EffectiveListTop + bottom) / 2f - 24);
-                using (var b = new SolidBrush(TextMute)) g.DrawString(s, fEmptySub, b, w / 2f - g.MeasureString(s, fEmptySub).Width / 2f, (EffectiveListTop + bottom) / 2f + 14);
+                using (var b = new SolidBrush(TextDim)) Txt(g, a, fEmptyTitle, b, w / 2f - Msr(g, a, fEmptyTitle).Width / 2f, (EffectiveListTop + bottom) / 2f - 24);
+                using (var b = new SolidBrush(TextMute)) Txt(g, s, fEmptySub, b, w / 2f - Msr(g, s, fEmptySub).Width / 2f, (EffectiveListTop + bottom) / 2f + 14);
                 return;
             }
             int top = EffectiveListTop;
@@ -1121,8 +1125,8 @@ namespace MuseLaunchpad
             using (var grad = new LinearGradientBrush(new RectangleF(icon.X - 1, icon.Y - 1, icon.Width + 2, icon.Height + 2), Fx.Mix(accent, Color.White, .17), Fx.Mix(accent, Color.Black, .15), 55f)) g.FillEllipse(grad, icon);
             if (sel > .05) using (var glow = new Pen(Fx.Alpha(accent, sel * .30), 2.4f)) g.DrawEllipse(glow, icon.X - 3f, icon.Y - 3f, icon.Width + 6f, icon.Height + 6f);
             string num = (index + 1).ToString();
-            var ns = g.MeasureString(num, fNum);
-            using (var b = new SolidBrush(Color.White)) g.DrawString(num, fNum, b, icon.X + icon.Width / 2f - ns.Width / 2f, cy - ns.Height / 2f - 1f);
+            var ns = Msr(g, num, fNum);
+            using (var b = new SolidBrush(Color.White)) Txt(g, num, fNum, b, icon.X + icon.Width / 2f - ns.Width / 2f, cy - ns.Height / 2f - 1f);
 
             Color dotColor = StatusColor(st, v.Account.Id == selectedId);
             float pulse = st == InstanceStatus.Starting ? .68f + .32f * (float)Math.Sin(spinner * 2.1) : 1f;
@@ -1131,21 +1135,21 @@ namespace MuseLaunchpad
             using (var b = new SolidBrush(Fx.Alpha(dotColor, pulse))) g.FillEllipse(b, dx, dy, 10.4f, 10.4f);
 
             float tx = rr.X + 80f;
-            using (var b = new SolidBrush(TextMain)) g.DrawString(v.Account.DisplayName, fName, b, tx, cy - 29f);
+            using (var b = new SolidBrush(TextMain)) Txt(g, v.Account.DisplayName, fName, b, tx, cy - 29f);
             if (!string.IsNullOrEmpty(v.Account.Tag))
             {
-                var nsz = g.MeasureString(v.Account.DisplayName, fName);
-                float tagX = tx + nsz.Width + 5, tagW = g.MeasureString(v.Account.Tag, fTiny).Width + 15;
+                var nsz = Msr(g, v.Account.DisplayName, fName);
+                float tagX = tx + nsz.Width + 5, tagW = Msr(g, v.Account.Tag, fTiny).Width + 15;
                 if (tagX + tagW < rr.Right - 140)
                 {
                     using (var b = new SolidBrush(Fx.Alpha(accent, .16))) Fill(g, b, new RectangleF(tagX, cy - 26f, tagW, 21f), 8f);
                     using (var p = new Pen(Fx.Alpha(accent, .42), 1f)) DrawRound(g, p, new RectangleF(tagX, cy - 26f, tagW, 21f), 8f);
-                    using (var b = new SolidBrush(Fx.Mix(accent, Color.White, .35))) g.DrawString(v.Account.Tag, fTiny, b, tagX + 7.5f, cy - 24.5f);
+                    using (var b = new SolidBrush(Fx.Mix(accent, Color.White, .35))) Txt(g, v.Account.Tag, fTiny, b, tagX + 7.5f, cy - 24.5f);
                 }
             }
-            using (var b = new SolidBrush(st == InstanceStatus.Running ? Fx.Mix(dotColor, Color.FromArgb(226, 232, 240), .34) : StatusColor(st, false))) g.DrawString(StatusLine(v, st), fStatus, b, tx + 1f, cy + 3f);
+            using (var b = new SolidBrush(st == InstanceStatus.Running ? Fx.Mix(dotColor, Color.FromArgb(226, 232, 240), .34) : StatusColor(st, false))) Txt(g, StatusLine(v, st), fStatus, b, tx + 1f, cy + 3f);
             string detail = DetailLine(v, st);
-            using (var b = new SolidBrush(TextMute)) g.DrawString(detail, fTiny, b, tx + 1f, cy + 23f);
+            using (var b = new SolidBrush(TextMute)) Txt(g, detail, fTiny, b, tx + 1f, cy + 23f);
 
             // Action pill on the right.
             float pillW = 78f, pillH = 34f, pillX = rr.Right - 124f, pillY = cy - pillH / 2f;
@@ -1157,14 +1161,14 @@ namespace MuseLaunchpad
                 Color hot = Fx.Mix(accent, Color.White, .06);
                 using (var b = new SolidBrush(Fx.Mix(Color.FromArgb(24, 90, 154, 255), hot, rm))) Fill(g, b, pill, pillH / 2f);
                 if (hover > .02) using (var ov = new SolidBrush(Color.FromArgb((int)(34 * hover), 255, 255, 255))) Fill(g, ov, pill, pillH / 2f);
-                using (var b = new SolidBrush(Fx.Mix(Color.FromArgb(155, 190, 245), Color.White, rm))) g.DrawString(action, fPill, b, pillX + (pillW - g.MeasureString(action, fPill).Width) / 2f, pillY + 9f);
+                using (var b = new SolidBrush(Fx.Mix(Color.FromArgb(155, 190, 245), Color.White, rm))) Txt(g, action, fPill, b, pillX + (pillW - Msr(g, action, fPill).Width) / 2f, pillY + 9f);
             }
             else if (st == InstanceStatus.Starting)
             {
                 using (var b = new SolidBrush(Color.FromArgb(51, 40, 31, 9))) Fill(g, b, pill, pillH / 2f);
                 using (var p = new Pen(Color.FromArgb(87, 251, 191, 36), 1f)) DrawRound(g, p, pill, pillH / 2f);
                 using (var p = new Pen(Warn, 1.7f)) { p.StartCap = LineCap.Round; g.DrawArc(p, pillX + 11, pillY + 11, 12, 12, (float)(spinner * 180 / Math.PI), 220); }
-                using (var b = new SolidBrush(Color.FromArgb(253, 230, 138))) g.DrawString(action, fPill, b, pillX + 28, pillY + 9f);
+                using (var b = new SolidBrush(Color.FromArgb(253, 230, 138))) Txt(g, action, fPill, b, pillX + 28, pillY + 9f);
             }
             else
             {
@@ -1172,7 +1176,7 @@ namespace MuseLaunchpad
                 using (var b = new SolidBrush(st == InstanceStatus.Crashed ? Color.FromArgb(36, 248, 113, 113) : Color.FromArgb(24, 90, 154, 255))) Fill(g, b, pill, pillH / 2f);
                 if (hover > .02) using (var ov = new SolidBrush(Color.FromArgb((int)(24 * hover), 255, 255, 255))) Fill(g, ov, pill, pillH / 2f);
                 using (var p = new Pen(st == InstanceStatus.Crashed ? Color.FromArgb(94, 248, 113, 113) : Color.FromArgb(70, 133, 168, 232), 1f)) DrawRound(g, p, pill, pillH / 2f);
-                using (var b = new SolidBrush(pc)) g.DrawString(action, fPill, b, pillX + (pillW - g.MeasureString(action, fPill).Width) / 2f, pillY + 9f);
+                using (var b = new SolidBrush(pc)) Txt(g, action, fPill, b, pillX + (pillW - Msr(g, action, fPill).Width) / 2f, pillY + 9f);
             }
             // Pin star: clickable at the far right of the card.
             if (v.Account.Pinned) Star(g, new PointF(rr.Right - 24f, cy), 7.4f * (float)v.PinScale.Value, Color.FromArgb(251, 191, 36));
@@ -1219,8 +1223,8 @@ namespace MuseLaunchpad
                 float px = ar.X + 26f, py = ar.Y + ar.Height / 2f; p.StartCap = p.EndCap = LineCap.Round;
                 g.DrawLine(p, px - 6, py, px + 6, py); g.DrawLine(p, px, py - 6, px, py + 6);
             }
-            using (var b = new SolidBrush(Color.FromArgb(221, 232, 247))) g.DrawString("添加账号", fButton, b, ar.X + 45, ar.Y + 11);
-            using (var b = new SolidBrush(TextMute)) g.DrawString("通过原切换器登录", fTiny, b, ar.Right - g.MeasureString("通过原切换器登录", fTiny).Width - 16, ar.Y + 17);
+            using (var b = new SolidBrush(Color.FromArgb(221, 232, 247))) Txt(g, "添加账号", fButton, b, ar.X + 45, ar.Y + 11);
+            using (var b = new SolidBrush(TextMute)) Txt(g, "通过原切换器登录", fTiny, b, ar.Right - Msr(g, "通过原切换器登录", fTiny).Width - 16, ar.Y + 17);
 
             var mode = new RectangleF(margin + bw + gap, y, bw, bh);
             float mh = (float)hoverMode.Value; float msc = (float)modePress.Value * (float)(1 + .045 * Math.Max(0, modePulse.Value));
@@ -1235,7 +1239,7 @@ namespace MuseLaunchpad
                 using (var b = new SolidBrush(Color.FromArgb(23, 35, 54))) { g.FillEllipse(b, ix - 1, iy - 8, 5, 5); g.FillEllipse(b, ix - 6, iy - 3, 5, 5); g.FillEllipse(b, ix - 1, iy + 2, 5, 5); }
             }
             string modeLabel = state.MaxWarm == 1 ? "单开省资源 · 最多 1 个" : "多开常驻 · 最多 " + state.MaxWarm + " 个";
-            using (var b = new SolidBrush(Color.FromArgb(213, 223, 238))) g.DrawString(modeLabel, fButton, b, mr.X + 45, mr.Y + 12);
+            using (var b = new SolidBrush(Color.FromArgb(213, 223, 238))) Txt(g, modeLabel, fButton, b, mr.X + 45, mr.Y + 12);
             using (var p = new Pen(TextDim, 1.6f)) { p.StartCap = p.EndCap = LineCap.Round; g.DrawLines(p, new[] { new PointF(mr.Right - 31, iy - 4), new PointF(mr.Right - 26, iy), new PointF(mr.Right - 31, iy + 4) }); }
 
             // Resource / notice line.
@@ -1245,21 +1249,21 @@ namespace MuseLaunchpad
             {
                 float nrise = (float)((1 - Fx.EaseOutCubic(na)) * 5);
                 using (var dot = new SolidBrush(Fx.Alpha(Accent, na))) g.FillEllipse(dot, 31, ry + 5 + nrise, 6, 6);
-                using (var b = new SolidBrush(Color.FromArgb((int)(218 * na), 178, 203, 240))) g.DrawString(notice, fSmall, b, 45, ry + nrise);
+                using (var b = new SolidBrush(Color.FromArgb((int)(218 * na), 178, 203, 240))) Txt(g, notice, fSmall, b, 45, ry + nrise);
             }
             else
             {
                 using (var b = new SolidBrush(WarmCount > 0 ? Good : Color.FromArgb(100, 116, 139))) g.FillEllipse(b, 31, ry + 4, 7, 7);
                 string online = "在线 " + WarmCount + " / " + state.MaxWarm;
-                using (var b = new SolidBrush(TextDim)) g.DrawString(online, fSmall, b, 46, ry);
+                using (var b = new SolidBrush(TextDim)) Txt(g, online, fSmall, b, 46, ry);
                 string mem;
                 if (WarmCount == 0) mem = "全部休眠 · 不占用官方进程内存";
                 else if (memoryMb < 0) mem = "正在统计官方进程内存…";
                 else mem = "官方进程树约 " + (memoryMb >= 1024 ? (memoryMb / 1024.0).ToString("0.0") + " GB" : ((int)memoryMb) + " MB");
-                using (var b = new SolidBrush(TextMute)) g.DrawString(mem, fSmall, b, w - 30 - g.MeasureString(mem, fSmall).Width, ry);
+                using (var b = new SolidBrush(TextMute)) Txt(g, mem, fSmall, b, w - 30 - Msr(g, mem, fSmall).Width, ry);
             }
             string hint = "每个账号使用独立官方副本与数据目录  ·  关闭多开框时可选择最小化到托盘继续在线";
-            using (var b = new SolidBrush(Color.FromArgb(78, 94, 119))) g.DrawString(hint, fTiny, b, w / 2f - g.MeasureString(hint, fTiny).Width / 2f, h - 43);
+            using (var b = new SolidBrush(Color.FromArgb(78, 94, 119))) Txt(g, hint, fTiny, b, w / 2f - Msr(g, hint, fTiny).Width / 2f, h - 43);
         }
 
         // ------------------------------------------------------------------
@@ -1267,7 +1271,7 @@ namespace MuseLaunchpad
         // ------------------------------------------------------------------
         void ShowNotice(string text)
         {
-            notice = text ?? "";
+            notice = Loc.Auto(text ?? "");
             noticeUntil = DateTime.UtcNow.AddSeconds(3.4);
             noticeAlpha.Snap(0); noticeAlpha.Target = 1;
             Invalidate();
@@ -1508,6 +1512,7 @@ namespace MuseLaunchpad
             if (id == "topmost") { state.AlwaysOnTop = !state.AlwaysOnTop; TopMost = state.AlwaysOnTop; SaveState(); ShowNotice(state.AlwaysOnTop ? "多开框已置顶，不会挡住官方窗口内部操作" : "已取消多开框置顶"); return; }
             if (id == "mini") { ToggleMini(); return; }
             if (id == "layout") { TileWindows(); return; }
+            if (id == "lang") { ToggleLanguage(); return; }
             if (id == "more") { ShowToolsMenu(); return; }
             await Task.FromResult(0);
         }
@@ -1515,7 +1520,19 @@ namespace MuseLaunchpad
         void RestoreSearchPlaceholder()
         {
             searchPlaceholder = true; searchQuery = "";
-            searchBox.ForeColor = Color.FromArgb(153, 168, 190); searchBox.Text = "搜索名称或标签…"; selectionBarInit = false;
+            searchBox.ForeColor = Color.FromArgb(153, 168, 190); searchBox.Text = Loc.T("搜索名称或标签…", "Search name or tag…"); selectionBarInit = false;
+        }
+
+        void ToggleLanguage()
+        {
+            state.Language = Loc.English ? "zh" : "en";
+            Loc.SetLanguage(state.Language);
+            Text = Loc.T("MuseDeck · Muse 多开框", "MuseDeck");
+            tray.Text = "MuseDeck";
+            if (searchPlaceholder) RestoreSearchPlaceholder();
+            notice = ""; noticeAlpha.Snap(0); SaveState();
+            ShowNotice(Loc.T("界面已切换为中文", "Interface language: English"));
+            Invalidate();
         }
 
         void ToggleMini()
@@ -1618,9 +1635,14 @@ namespace MuseLaunchpad
             var retry = new ToolStripMenuItem((state.AutoRetry ? "✓  " : "     ") + "启动早期异常自动重试一次"); retry.Click += delegate { state.AutoRetry = !state.AutoRetry; SaveState(); ShowNotice(state.AutoRetry ? "已开启启动早期异常自动重试一次" : "已关闭自动重试"); }; m.Items.Add(retry);
             var multi = new ToolStripMenuItem((state.AutoMinimizeOthers ? "✓  " : "     ") + "切换账号时最小化其他官方窗口"); multi.Click += delegate { state.AutoMinimizeOthers = !state.AutoMinimizeOthers; SaveState(); ShowNotice(state.AutoMinimizeOthers ? "切换账号时会最小化其他在线官方窗口" : "切换账号时保留其他官方窗口原状"); }; m.Items.Add(multi);
             var hot = new ToolStripMenuItem((state.HotkeysEnabled ? "✓  " : "     ") + "全局快捷键 Ctrl+Alt+1…9 / M"); hot.Click += delegate { state.HotkeysEnabled = !state.HotkeysEnabled; if (state.HotkeysEnabled) { hotkeysRegistered = false; RegisterHotkeys(); } else UnregisterHotkeys(); SaveState(); ShowNotice(state.HotkeysEnabled ? "已开启全局快捷键" : "已关闭全局快捷键"); }; m.Items.Add(hot);
+            var lang = new ToolStripMenuItem("Language / 语言");
+            var zh = new ToolStripMenuItem((state.Language == "zh" ? "✓  " : "     ") + "中文"); zh.Click += delegate { if (state.Language != "zh") ToggleLanguage(); };
+            var en = new ToolStripMenuItem((state.Language == "en" ? "✓  " : "     ") + "English"); en.Click += delegate { if (state.Language != "en") ToggleLanguage(); };
+            lang.DropDownItems.Add(zh); lang.DropDownItems.Add(en); m.Items.Add(lang);
             m.Items.Add(new ToolStripSeparator());
             m.Items.Add("打开多开框日志目录", null, delegate { OpenFolder(AppPaths.LogDir); });
             m.Items.Add("打开工作台数据目录", null, delegate { OpenFolder(AppPaths.LocalRoot); });
+            Loc.Menu(m);
             m.Show(Cursor.Position);
         }
         void OpenFolder(string path) { try { Directory.CreateDirectory(path); Process.Start(new ProcessStartInfo("explorer.exe", "\"" + path + "\"") { UseShellExecute = true }); } catch { } }
@@ -1642,9 +1664,10 @@ namespace MuseLaunchpad
 
         string BuildDiagnosticReport()
         {
+            if (Loc.English) return BuildEnglishDiagnosticReport();
             var sb = new System.Text.StringBuilder();
             sb.AppendLine("MuseDeck 诊断报告  " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
-            sb.AppendLine("程序版本：MuseDeck 2.2.0 · Muse 多开框（官方窗口直启，无内嵌）");
+            sb.AppendLine("程序版本：MuseDeck 2.3.0 · Muse 多开框（官方窗口直启，无内嵌）");
             sb.AppendLine("多开运行副本：" + Maintenance.RuntimeVersion());
             sb.AppendLine("热账号上限：" + state.MaxWarm + "   在线：" + WarmCount + "   估算内存：" + (memoryMb >= 0 ? memoryMb + " MB" : "休眠"));
             sb.AppendLine("自动重试：" + (state.AutoRetry ? "开" : "关") + "   后台休眠：" + (state.IdleMinutes > 0 ? state.IdleMinutes + " 分钟" : "关") + "   全局快捷键：" + (state.HotkeysEnabled ? (hotkeysRegistered ? "已注册" : "部分未注册") : "关"));
@@ -1664,6 +1687,30 @@ namespace MuseLaunchpad
             sb.AppendLine("日志：" + AppPaths.LogFile);
             return sb.ToString();
         }
+        string BuildEnglishDiagnosticReport()
+        {
+            var sb = new System.Text.StringBuilder();
+            sb.AppendLine("MuseDeck diagnostic report  " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
+            sb.AppendLine("Version: MuseDeck 2.3.0 (native official windows, no embedding)");
+            sb.AppendLine("Runtime: " + Maintenance.RuntimeVersion());
+            sb.AppendLine("Warm limit: " + state.MaxWarm + "   Online: " + WarmCount + "   Estimated memory: " + (memoryMb >= 0 ? memoryMb + " MB" : "asleep"));
+            sb.AppendLine("Auto-retry: " + (state.AutoRetry ? "on" : "off") + "   Idle sleep: " + (state.IdleMinutes > 0 ? state.IdleMinutes + " min" : "off") + "   Hotkeys: " + (state.HotkeysEnabled ? (hotkeysRegistered ? "registered" : "partially registered") : "off") + "   Language: " + state.Language);
+            sb.AppendLine();
+            for (int i = 0; i < views.Count; i++)
+            {
+                var v = views[i]; var st = StatusOf(v.Account.Id); string id = v.Account.Id;
+                sb.AppendLine("[Account " + (i + 1) + "] " + v.Account.DisplayName + (string.IsNullOrEmpty(v.Account.Tag) ? "" : "  [" + v.Account.Tag + "]") + (v.Account.Pinned ? "  * pinned" : ""));
+                sb.AppendLine("  State: " + (st == InstanceStatus.Running ? "official window open" : st == InstanceStatus.Starting ? "starting" : st == InstanceStatus.Crashed ? "launch issue" : "saved, asleep") + "   PID: " + (manager.PidOf(id) > 0 ? manager.PidOf(id).ToString() : "-"));
+                if (st == InstanceStatus.Running) sb.AppendLine("  Uptime: " + manager.UptimeSeconds(id) + " s   HWND: " + manager.WindowOf(id));
+                if (st == InstanceStatus.Crashed) sb.AppendLine("  Last run: " + manager.LastRunSeconds(id) + " s   Exit code: " + (manager.LastExitCodeOf(id).HasValue ? manager.LastExitCodeOf(id).Value.ToString() : "unknown") + "\r\n  Error: " + (manager.ErrorOf(id) ?? "unknown"));
+                sb.AppendLine("  Tag: " + (string.IsNullOrEmpty(v.Account.Tag) ? "none" : v.Account.Tag) + "   Backups: " + Maintenance.ListBackups(id).Count);
+                if (v.Account.Window != null) sb.AppendLine("  Remembered official window: " + v.Account.Window.Left + "," + v.Account.Window.Top + "  " + v.Account.Window.Width + "x" + v.Account.Window.Height + (v.Account.Window.Maximized ? "  maximized" : ""));
+                sb.AppendLine("  Profile: " + AppPaths.ProfileDir(id));
+            }
+            sb.AppendLine();
+            sb.AppendLine("Log: " + AppPaths.LogFile);
+            return sb.ToString();
+        }
         string StatusTextPlain(InstanceStatus st) { return st == InstanceStatus.Running ? "官方窗口已打开" : st == InstanceStatus.Starting ? "正在冷启动" : st == InstanceStatus.Crashed ? "启动异常" : "已保存未启动"; }
 
         async Task BackupAccountAsync(AccountView v)
@@ -1671,7 +1718,7 @@ namespace MuseLaunchpad
             string id = v.Account.Id;
             if (StatusOf(id) == InstanceStatus.Running || StatusOf(id) == InstanceStatus.Starting)
             {
-                if (MessageBox.Show(this, "为了一致性，备份前需要先停止「" + v.Account.DisplayName + "」的官方实例。\n\n继续会停止该账号，备份完成后保持停止，点击卡片可重新启动。", "备份账号配置", MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
+                if (MessageBox.Show(this, Loc.Auto("为了一致性，备份前需要先停止「" + v.Account.DisplayName + "」的官方实例。\n\n继续会停止该账号，备份完成后保持停止，点击卡片可重新启动。"), Loc.T("备份账号配置", "Back up account profile"), MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
                 pendingBring.Remove(id); manager.Stop(id);
             }
             ShowNotice("正在后台备份 " + v.Account.DisplayName + " 的独立配置…");
@@ -1683,7 +1730,7 @@ namespace MuseLaunchpad
         {
             string id = v.Account.Id; var list = Maintenance.ListBackups(id);
             if (list.Count == 0) { ShowNotice(v.Account.DisplayName + " 还没有可恢复的备份，请先右键备份"); return; }
-            if (MessageBox.Show(this, "恢复「" + v.Account.DisplayName + "」最近的备份？\n\n备份时间：" + Path.GetFileName(list[0]) + "\n恢复会先停止该账号，并用备份替换它的独立配置副本。不会影响原切换器快照或官方安装。", "恢复账号配置", MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
+            if (MessageBox.Show(this, Loc.Auto("恢复「" + v.Account.DisplayName + "」最近的备份？\n\n备份时间：" + Path.GetFileName(list[0]) + "\n恢复会先停止该账号，并用备份替换它的独立配置副本。不会影响原切换器快照或官方安装。"), Loc.T("恢复账号配置", "Restore account profile"), MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
             pendingBring.Remove(id); manager.Stop(id);
             ShowNotice("正在恢复 " + v.Account.DisplayName + " 的配置…");
             try { string name = await Task.Run(delegate { return Maintenance.RestoreLatest(id); }); autoRetried.Remove(id); ShowNotice("已恢复 " + v.Account.DisplayName + "：" + name + "，点击卡片启动验证"); }
@@ -1743,6 +1790,7 @@ namespace MuseLaunchpad
                 };
                 m.Items.Add(item);
             }
+            Loc.Menu(m);
             m.Show(Cursor.Position);
         }
 
@@ -1777,6 +1825,7 @@ namespace MuseLaunchpad
             m.Items.Add(new ToolStripSeparator());
             var rm = new ToolStripMenuItem("从多开框移除…");
             rm.Click += delegate { var ign = RemoveAccountAsync(v); }; m.Items.Add(rm);
+            Loc.Menu(m);
             m.Show(Cursor.Position);
         }
 
@@ -1795,7 +1844,7 @@ namespace MuseLaunchpad
         async Task RemoveAccountAsync(AccountView v)
         {
             string id = v.Account.Id;
-            if (MessageBox.Show(this, "从多开框移除「" + v.Account.DisplayName + "」？\n\n只移除多开框里的账号卡片；官方登录配置副本仍保留在本机，不影响原切换器快照和官方 Muse。", "移除账号", MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
+            if (MessageBox.Show(this, Loc.Auto("从多开框移除「" + v.Account.DisplayName + "」？\n\n只移除多开框里的账号卡片；官方登录配置副本仍保留在本机，不影响原切换器快照和官方 Muse。"), Loc.T("移除账号", "Remove account"), MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
             bool wasSelected = id == selectedId;
             pendingBring.Remove(id);
             manager.Stop(id);
@@ -1876,7 +1925,7 @@ namespace MuseLaunchpad
             {
                 string id = v.Account.Id; var st = StatusOf(id);
                 string mark = st == InstanceStatus.Running ? (id == selectedId ? "● " : "◉ ") : st == InstanceStatus.Starting ? "◌ " : st == InstanceStatus.Crashed ? "! " : "○ ";
-                string suffix = st == InstanceStatus.Running ? (id == selectedId ? "当前已打开" : "后台在线 · 唤回") : st == InstanceStatus.Starting ? "正在启动…" : st == InstanceStatus.Crashed ? "启动异常 · 重试" : "未启动 · 打开";
+                string suffix = st == InstanceStatus.Running ? (id == selectedId ? Loc.T("当前已打开", "Open · current") : Loc.T("后台在线 · 唤回", "Online · recall")) : st == InstanceStatus.Starting ? Loc.T("正在启动…", "Starting…") : st == InstanceStatus.Crashed ? Loc.T("启动异常 · 重试", "Launch issue · retry") : Loc.T("未启动 · 打开", "Asleep · open");
                 var item = new ToolStripMenuItem(mark + v.Account.DisplayName + (v.Account.Pinned ? " ★" : "") + "   " + suffix);
                 if (st == InstanceStatus.Running && id == selectedId) item.Font = new Font(fStatus, FontStyle.Bold);
                 item.Click += delegate { var ign = ActivateAsync(id); };
@@ -1889,6 +1938,7 @@ namespace MuseLaunchpad
             trayMenu.Items.Add("诊断与状态…", null, delegate { RestoreFromTray(); var ign = ShowDiagnosticsAsync(); });
             trayMenu.Items.Add(new ToolStripSeparator());
             trayMenu.Items.Add("退出全部账号", null, delegate { ExitAllFromTray(); });
+            Loc.Menu(trayMenu);
         }
 
         void ExitAllFromTray()
@@ -1942,6 +1992,11 @@ namespace MuseLaunchpad
             }
         }
 
+        static void Txt(Graphics g, string text, Font font, Brush brush, float x, float y)
+        {
+            g.DrawString(Loc.Auto(text), font, brush, x, y);
+        }
+        static SizeF Msr(Graphics g, string text, Font font) { return g.MeasureString(Loc.Auto(text), font); }
         static GraphicsPath Round(RectangleF r, float radius)
         {
             float d = Math.Min(radius * 2f, Math.Min(r.Width, r.Height));

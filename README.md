@@ -11,6 +11,16 @@
 
 ![Muse 多开框主界面](docs/launcher-preview.png)
 
+## 中英双语界面 · English & 中文
+
+应用内置 **中文／English** 两套完整界面，不只是把 README 翻译成英文。点标题栏的地球图标，或在「更多工具 → Language / 语言」里选择，界面立即切换并记住选择；新电脑首次运行会跟随 Windows 显示语言，中文系统默认中文，其他系统默认 English。
+
+English UI includes card states, action buttons, footer, close confirmation sheet, tray menu, right-click menus, tooltips, notices, backup/restore prompts, diagnostics report and dialogs. Account names and tags are your own data and are never translated.
+
+![MuseDeck English interface](docs/english-preview.png)
+
+![English close sheet](docs/close-sheet-en.png)
+
 ## 这是什么
 
 **MuseDeck（中文名：Muse 多开框）**是一个本地 Windows 桌面工具，用来同时管理多个官方 Muse 账号，并且让它们**同时在线、各自拥有独立的原生官方窗口**。
@@ -130,7 +140,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 `
 
 ### 标题栏工具
 
-从左到右：**搜索、窗口置顶、迷你悬浮条、平铺在线官方窗口、更多工具**。鼠标悬停会显示说明。
+从左到右：**搜索、窗口置顶、迷你悬浮条、平铺在线官方窗口、语言切换（地球图标）、更多工具**。鼠标悬停会显示说明；地球图标在中文／English 之间即时切换。
 
 ![关闭时的内嵌选择面板](docs/close-sheet.png)
 
@@ -176,6 +186,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 `
 - 迷你模式是真实窗口形变，过渡期间保持不透明，不透出背后其他软件的内容；
 - 点击账号有按压缩放、涟漪、图标回弹、选中光带滑动、在线状态胶囊从冷蓝过渡到账号主题色；
 - 搜索、列表入场、固定星标、模式切换、提示消息、标题栏图标、弹窗都有对应的阻尼或淡入淡出。
+- 标题栏地球图标一键切换中文／English，切换只重绘文案并保留当前账号、窗口和在线状态。
 
 动效细节和实测尺寸序列记录在 [docs/MOTION.md](docs/MOTION.md)。
 

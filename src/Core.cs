@@ -49,6 +49,7 @@ namespace MuseLaunchpad
         public int LauncherTop { get; set; }
         public int LauncherWidth { get; set; }
         public int LauncherHeight { get; set; }
+        public string Language { get; set; }
         public List<WorkbenchAccount> Accounts { get; set; }
         public WorkbenchState()
         {
@@ -56,6 +57,7 @@ namespace MuseLaunchpad
             MaxWarm = 2;
             HotkeysEnabled = true;
             AutoRetry = true;
+            Language = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "zh" ? "zh" : "en";
             Accounts = new List<WorkbenchAccount>();
         }
     }
@@ -175,6 +177,8 @@ namespace MuseLaunchpad
         {
             // Older state files predate these toggles. Preserve their sensible defaults.
             if (s.Version < 2) { s.HotkeysEnabled = true; s.AutoRetry = true; s.Version = 2; }
+            if (string.IsNullOrEmpty(s.Language)) s.Language = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "zh" ? "zh" : "en";
+            if (s.Language != "en") s.Language = "zh";
             if (s.IdleMinutes < 0) s.IdleMinutes = 0;
             if (s.LauncherWidth < 720) s.LauncherWidth = 860;
             if (s.LauncherHeight < 620) s.LauncherHeight = 764;

@@ -79,6 +79,21 @@ namespace MuseLaunchpad
             base.OnHandleCreated(e);
             try { int on = 1; DwmSetWindowAttribute(Handle, 20, ref on, sizeof(int)); int round = 2; DwmSetWindowAttribute(Handle, 33, ref round, sizeof(int)); } catch { }
         }
+        protected override void OnLoad(EventArgs e)
+        {
+            base.OnLoad(e);
+            if (!Loc.English) return;
+            Text = Loc.Auto(Text);
+            LocalizeControls(Controls);
+        }
+        static void LocalizeControls(Control.ControlCollection controls)
+        {
+            foreach (Control c in controls)
+            {
+                if (c is Label || c is Button) c.Text = Loc.Auto(c.Text);
+                if (c.HasChildren) LocalizeControls(c.Controls);
+            }
+        }
         protected override void OnShown(EventArgs e)
         {
             base.OnShown(e);
@@ -110,7 +125,7 @@ namespace MuseLaunchpad
             using (var p = new Pen(Color.FromArgb(44, 58, 82))) e.Graphics.DrawRectangle(p, 0, 0, ClientSize.Width - 1, ClientSize.Height - 1);
             using (var p = new Pen(Color.FromArgb(34, 46, 66))) e.Graphics.DrawLine(p, 1, ChromeHeight, ClientSize.Width - 2, ChromeHeight);
             using (var f = new Font("Microsoft YaHei UI", 9.5f, FontStyle.Bold, GraphicsUnit.Point))
-            using (var b = new SolidBrush(Color.FromArgb(220, 229, 243))) e.Graphics.DrawString(Text, f, b, 20, 11);
+            using (var b = new SolidBrush(Color.FromArgb(220, 229, 243))) e.Graphics.DrawString(Loc.Auto(Text), f, b, 20, 11);
             DrawClose(e.Graphics);
         }
 
