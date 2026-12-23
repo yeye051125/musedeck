@@ -6,14 +6,12 @@ $source = Get-ChildItem -LiteralPath (Join-Path $project 'src') -Filter '*.cs' |
 $outDir = Join-Path $project 'dist'
 New-Item -ItemType Directory -Force -Path $outDir | Out-Null
 $exe = Join-Path $outDir 'MuseWorkbench.exe'
-$wpf = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\WPF'
 & $csc /nologo /target:winexe /optimize+ /platform:x64 /utf8output /out:$exe `
     /win32icon:"$project\assets\muse.ico" `
     /win32manifest:"$project\src\app.manifest" `
     /resource:"$project\assets\muse-logo.png,MuseLogo.png" `
     /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll `
-    /r:System.Management.dll /r:System.Web.Extensions.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll `
-    /r:"$wpf\UIAutomationClient.dll" /r:"$wpf\UIAutomationTypes.dll" $source
+    /r:System.Management.dll /r:System.Web.Extensions.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll $source
 if ($LASTEXITCODE -ne 0) { throw "Build failed (csc exit code $LASTEXITCODE)." }
 Write-Host "Built $exe"
 Get-Item -LiteralPath $exe | Select-Object Name, Length, LastWriteTime

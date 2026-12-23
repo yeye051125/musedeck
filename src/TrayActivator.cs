@@ -1,73 +1,55 @@
 using System;
 using System.Diagnostics;
-using System.Threading;
-using System.Windows.Automation;
+using System.Runtime.InteropServices;
+using System.Text;
 
 namespace MuseLaunchpad
 {
     /// <summary>
-    /// Restores a Muse instance that hid itself to the notification area.
-    /// Raw ShowWindow on such an instance exposes an unpainted shell; invoking
-    /// the app's own tray icon runs its real restore path and repaints WebView.
+    /// Restores the exact Muse instance that hid itself to the notification area.
+    /// H.NotifyIcon owns a per-process hidden message window. Its tray callback
+    /// (WM_USER+1 with WM_LBUTTONUP) runs the official restore path directly:
+    /// no tray overflow UI, no guessing between multiple "Muse" icons, no raw
+    /// ShowWindow on an unpainted shell.
     /// </summary>
     internal static class MuseTrayActivator
     {
-        static readonly string[] OverflowNames = { "显示隐藏的图标", "Show hidden icons" };
+        const int WM_LBUTTONUP = 0x0202;
+        delegate bool EnumProc(IntPtr h, IntPtr l);
+        [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc cb, IntPtr l);
+        [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder sb, int n);
+        [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+        [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessageTimeout(IntPtr h, uint msg, IntPtr w, IntPtr l, uint flags, uint timeout, out IntPtr result);
+        [StructLayout(LayoutKind.Sequential)] struct RECT { public int Left, Top, Right, Bottom; }
 
-        static Condition TrayIconCondition()
+        static IntPtr FindNotifyWindow(int pid)
         {
-            return new AndCondition(
-                new PropertyCondition(AutomationElement.NameProperty, "Muse"),
-                new PropertyCondition(AutomationElement.ClassNameProperty, "SystemTray.NormalButton"));
-        }
-
-        static AutomationElement FindMuseTrayIcon()
-        {
-            return AutomationElement.RootElement.FindFirst(TreeScope.Descendants, TrayIconCondition());
-        }
-
-        static bool OpenOverflowIfNeeded()
-        {
-            try
+            IntPtr found = IntPtr.Zero;
+            EnumWindows(delegate(IntPtr h, IntPtr l)
             {
-                var root = AutomationElement.RootElement;
-                foreach (var name in OverflowNames)
-                {
-                    var cond = new AndCondition(
-                        new PropertyCondition(AutomationElement.NameProperty, name),
-                        new PropertyCondition(AutomationElement.ClassNameProperty, "SystemTray.NormalButton"));
-                    var button = root.FindFirst(TreeScope.Descendants, cond);
-                    if (button == null) continue;
-                    var invoke = button.GetCurrentPattern(InvokePattern.Pattern) as InvokePattern;
-                    if (invoke == null) continue;
-                    invoke.Invoke();
-                    Thread.Sleep(320);
-                    return true;
-                }
-            }
-            catch { }
-            return false;
+                uint p; GetWindowThreadProcessId(h, out p);
+                if ((int)p != pid) return true;
+                var cls = new StringBuilder(256); GetClassName(h, cls, 256);
+                if (cls.ToString().StartsWith("H.NotifyIcon_", StringComparison.Ordinal)) { found = h; return false; }
+                return true;
+            }, IntPtr.Zero);
+            return found;
         }
 
-        static bool TargetRestored(Process target)
+        static IntPtr FindVisibleMain(int pid)
         {
-            try
+            IntPtr found = IntPtr.Zero;
+            EnumWindows(delegate(IntPtr h, IntPtr l)
             {
-                target.Refresh();
-                return !target.HasExited && target.MainWindowHandle != IntPtr.Zero;
-            }
-            catch { return false; }
-        }
-
-        static bool WaitRestored(Process target, int timeoutMs)
-        {
-            var sw = Stopwatch.StartNew();
-            while (sw.ElapsedMilliseconds < timeoutMs)
-            {
-                if (TargetRestored(target)) return true;
-                Thread.Sleep(35);
-            }
-            return TargetRestored(target);
+                uint p; GetWindowThreadProcessId(h, out p);
+                if ((int)p != pid || !IsWindowVisible(h)) return true;
+                RECT r; GetWindowRect(h, out r);
+                if (r.Right - r.Left > 500 && r.Bottom - r.Top > 400) { found = h; return false; }
+                return true;
+            }, IntPtr.Zero);
+            return found;
         }
 
         public static bool Restore(Process target)
@@ -75,30 +57,39 @@ namespace MuseLaunchpad
             if (target == null) return false;
             try
             {
-                bool opened = false;
-                var icons = AutomationElement.RootElement.FindAll(TreeScope.Descendants, TrayIconCondition());
-                if (icons == null || icons.Count == 0)
+                int pid = target.Id;
+                IntPtr notify = FindNotifyWindow(pid);
+                if (notify == IntPtr.Zero)
                 {
-                    opened = OpenOverflowIfNeeded();
-                    if (!opened) return false;
-                    icons = AutomationElement.RootElement.FindAll(TreeScope.Descendants, TrayIconCondition());
+                    AppPaths.Log("WARN", "未找到官方实例的托盘回调窗口 PID=" + pid);
+                    return false;
                 }
-                if (icons == null || icons.Count == 0) return false;
-                foreach (AutomationElement icon in icons)
+                if (!target.Responding)
                 {
-                    try
+                    AppPaths.Log("WARN", "官方实例 UI 暂不响应，跳过托盘回调 PID=" + pid);
+                    return false;
+                }
+                // H.NotifyIcon registers its tray callback as WM_USER (0x0400),
+                // wParam = icon cookie 0, lParam = mouse event. Send exactly one
+                // left-button-up event and wait for the official restore to paint.
+                IntPtr result;
+                IntPtr sent = SendMessageTimeout(notify, 0x0400, IntPtr.Zero, new IntPtr(WM_LBUTTONUP), 0x0002, 1200, out result);
+                if (sent == IntPtr.Zero)
+                {
+                    AppPaths.Log("WARN", "官方托盘回调超时 PID=" + pid + " err=" + Marshal.GetLastWin32Error());
+                    return false;
+                }
+                var sw = Stopwatch.StartNew();
+                while (sw.ElapsedMilliseconds < 1800)
+                {
+                    if (FindVisibleMain(pid) != IntPtr.Zero)
                     {
-                        var invoke = icon.GetCurrentPattern(InvokePattern.Pattern) as InvokePattern;
-                        if (invoke == null) continue;
-                        invoke.Invoke();
-                        if (WaitRestored(target, 1100)) return true;
+                        AppPaths.Log("INFO", "官方托盘回调成功 PID=" + pid + " elapsed=" + sw.ElapsedMilliseconds + "ms");
+                        return true;
                     }
-                    catch { }
+                    System.Threading.Thread.Sleep(25);
                 }
-                // If the flyout was opened only to discover that none of the icons
-                // belonged to this instance, leave it closed again.
-                if (opened) OpenOverflowIfNeeded();
-                return false;
+                return FindVisibleMain(pid) != IntPtr.Zero;
             }
             catch (Exception ex)
             {

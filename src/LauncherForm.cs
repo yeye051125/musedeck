@@ -1681,7 +1681,7 @@ namespace MuseLaunchpad
             if (Loc.English) return BuildEnglishDiagnosticReport();
             var sb = new System.Text.StringBuilder();
             sb.AppendLine("MuseDeck 诊断报告  " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
-            sb.AppendLine("程序版本：MuseDeck 2.3.1 · Muse 多开框（官方窗口直启，无内嵌）");
+            sb.AppendLine("程序版本：MuseDeck 2.3.2 · Muse 多开框（官方窗口直启，无内嵌）");
             sb.AppendLine("多开运行副本：" + Maintenance.RuntimeVersion());
             sb.AppendLine("热账号上限：" + state.MaxWarm + "   在线：" + WarmCount + "   估算内存：" + (memoryMb >= 0 ? memoryMb + " MB" : "休眠"));
             sb.AppendLine("自动重试：" + (state.AutoRetry ? "开" : "关") + "   后台休眠：" + (state.IdleMinutes > 0 ? state.IdleMinutes + " 分钟" : "关") + "   全局快捷键：" + (state.HotkeysEnabled ? (hotkeysRegistered ? "已注册" : "部分未注册") : "关"));
@@ -1705,7 +1705,7 @@ namespace MuseLaunchpad
         {
             var sb = new System.Text.StringBuilder();
             sb.AppendLine("MuseDeck diagnostic report  " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
-            sb.AppendLine("Version: MuseDeck 2.3.1 (native official windows, no embedding)");
+            sb.AppendLine("Version: MuseDeck 2.3.2 (native official windows, no embedding)");
             sb.AppendLine("Runtime: " + Maintenance.RuntimeVersion());
             sb.AppendLine("Warm limit: " + state.MaxWarm + "   Online: " + WarmCount + "   Estimated memory: " + (memoryMb >= 0 ? memoryMb + " MB" : "asleep"));
             sb.AppendLine("Auto-retry: " + (state.AutoRetry ? "on" : "off") + "   Idle sleep: " + (state.IdleMinutes > 0 ? state.IdleMinutes + " min" : "off") + "   Hotkeys: " + (state.HotkeysEnabled ? (hotkeysRegistered ? "registered" : "partially registered") : "off") + "   Language: " + state.Language);

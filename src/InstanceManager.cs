@@ -6,6 +6,7 @@ using System.Linq;
 using System.Management;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Threading;
 using System.Web.Script.Serialization;
 
 namespace MuseLaunchpad
@@ -269,7 +270,17 @@ namespace MuseLaunchpad
                             continue;
                         }
                         IntPtr hwnd = IntPtr.Zero;
-                        try { hwnd = entry.Process.MainWindowHandle; } catch { }
+                        try { hwnd = FindWindowForPid(entry.Process.Id); } catch { }
+                        if (hwnd == IntPtr.Zero)
+                        {
+                            try
+                            {
+                                entry.Process.Refresh();
+                                IntPtr candidate = entry.Process.MainWindowHandle;
+                                if (IsPlausibleMain(candidate) && IsWindowVisible(candidate)) hwnd = candidate;
+                            }
+                            catch { }
+                        }
                         if (hwnd != IntPtr.Zero)
                         {
                             entry.WindowHandle = hwnd;
@@ -305,17 +316,19 @@ namespace MuseLaunchpad
                             AppPaths.Log("WARN", "官方实例已退出 " + entry.AccountId + " uptime=" + LastRunSecondsLocked(entry) + "s exitCode=" + entry.LastExitCode);
                             changed = true;
                         }
-                        else if (entry.WindowHandle == IntPtr.Zero || !IsWindow(entry.WindowHandle))
+                        else if (entry.WindowHandle == IntPtr.Zero || !IsWindow(entry.WindowHandle) || !IsPlausibleMain(entry.WindowHandle))
                         {
                             // Alive process with a hidden/recreated top-level window is NOT a crash.
-                            IntPtr h = IntPtr.Zero;
-                            try { h = entry.Process.MainWindowHandle; } catch { }
-                            if (h == IntPtr.Zero) h = FindWindowForPid(entry.Process.Id);
-                            if (h != IntPtr.Zero) { entry.WindowHandle = h; changed = true; }
-                            else if (!entry.HiddenNoticeLogged)
+                            IntPtr h = FindWindowForPid(entry.Process.Id);
+                            if (h != IntPtr.Zero && h != entry.WindowHandle) { entry.WindowHandle = h; entry.HiddenNoticeLogged = false; changed = true; }
+                            else if (h == IntPtr.Zero)
                             {
-                                entry.HiddenNoticeLogged = true;
-                                AppPaths.Log("INFO", "进程仍在线但官方窗口暂不可见 " + entry.AccountId + " PID=" + entry.Process.Id);
+                                if (entry.WindowHandle != IntPtr.Zero && !IsPlausibleMain(entry.WindowHandle)) { entry.WindowHandle = IntPtr.Zero; changed = true; }
+                                if (!entry.HiddenNoticeLogged)
+                                {
+                                    entry.HiddenNoticeLogged = true;
+                                    AppPaths.Log("INFO", "进程仍在线但官方窗口暂不可见 " + entry.AccountId + " PID=" + entry.Process.Id);
+                                }
                             }
                         }
                     }
@@ -338,7 +351,17 @@ namespace MuseLaunchpad
                     try { pid = entry.Process.Id; } catch { }
                     if (pid != 0)
                     {
-                        try { entry.Process.Refresh(); if (!entry.Process.HasExited) KillTree(pid); } catch { }
+                        try
+                        {
+                            entry.Process.Refresh();
+                            if (!entry.Process.HasExited)
+                            {
+                                KillTree(pid);
+                                try { entry.Process.WaitForExit(5000); } catch { }
+                                Thread.Sleep(260);
+                            }
+                        }
+                        catch { }
                         AppPaths.Log("INFO", "停止 " + id + " PID=" + pid);
                     }
                 }
@@ -369,9 +392,20 @@ namespace MuseLaunchpad
             {
                 if (!entries.TryGetValue(id, out e) || e.Status != InstanceStatus.Running || e.Process == null) return false;
                 IntPtr h = e.WindowHandle;
-                if (h == IntPtr.Zero || !IsWindow(h))
+                if (h == IntPtr.Zero || !IsWindow(h) || !IsPlausibleMain(h))
                 {
-                    try { e.Process.Refresh(); h = e.Process.MainWindowHandle; if (h != IntPtr.Zero) e.WindowHandle = h; } catch { h = IntPtr.Zero; }
+                    h = FindWindowForPid(e.Process.Id);
+                    if (h == IntPtr.Zero)
+                    {
+                        try
+                        {
+                            e.Process.Refresh();
+                            IntPtr candidate = e.Process.MainWindowHandle;
+                            if (IsPlausibleMain(candidate) && IsWindowVisible(candidate)) h = candidate;
+                        }
+                        catch { h = IntPtr.Zero; }
+                    }
+                    e.WindowHandle = h;
                 }
                 // Hidden-to-tray is NOT the same as minimized. Showing its raw HWND
                 // produces a visible but unpainted shell. Use the official tray action.
@@ -385,16 +419,10 @@ namespace MuseLaunchpad
                         AppPaths.Log("WARN", "官方托盘恢复不可用，交由上层冷重启 " + id + " PID=" + e.Process.Id);
                         return false;
                     }
-                    try
-                    {
-                        e.Process.Refresh();
-                        IntPtr restored = e.Process.MainWindowHandle;
-                        if (restored == IntPtr.Zero) restored = FindWindowForPid(e.Process.Id);
-                        if (restored != IntPtr.Zero) e.WindowHandle = restored;
-                        h = e.WindowHandle;
-                    }
-                    catch { }
-                    if (h == IntPtr.Zero || !IsWindow(h) || !IsWindowVisible(h)) return false;
+                    IntPtr restored = FindWindowForPid(e.Process.Id);
+                    if (restored == IntPtr.Zero) return false;
+                    e.WindowHandle = restored; e.HiddenNoticeLogged = false; h = restored;
+                    if (!IsPlausibleMain(h) || !IsWindowVisible(h)) return false;
                     BringWindowToTop(h);
                     SetWindowPos(h, IntPtr.Zero, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0040);
                     SwitchToThisWindow(h, true);
@@ -438,6 +466,14 @@ namespace MuseLaunchpad
                 return true;
             }, IntPtr.Zero);
             return found;
+        }
+
+        static bool IsPlausibleMain(IntPtr h)
+        {
+            if (h == IntPtr.Zero || !IsWindow(h)) return false;
+            RECT r;
+            if (!GetWindowRect(h, out r)) return false;
+            return r.Right - r.Left > 500 && r.Bottom - r.Top > 400;
         }
 
         void ApplyPlacementLocked(InstanceEntry e, WindowPlacement p)
