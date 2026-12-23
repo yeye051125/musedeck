@@ -2,11 +2,13 @@ using System;
 using System.Diagnostics;
 using System.Drawing;
 using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
 using System.Windows.Forms;
 
 namespace MuseLaunchpad
 {
     internal enum CloseChoice { Tray, ExitAll, Cancel }
+    internal enum UpdateChoice { None, OpenGitHub, Later, Skip }
 
     internal sealed class DarkColors : ProfessionalColorTable
     {
@@ -206,6 +208,47 @@ namespace MuseLaunchpad
             var close = MakeButton("关闭", 660, 552, 82, 34, false); close.DialogResult = DialogResult.OK;
             var openLog = MakeButton("打开日志目录", 22, 552, 126, 34, false); openLog.Click += delegate { try { System.Diagnostics.Process.Start("explorer.exe", "\"" + AppPaths.LogDir + "\""); } catch { } };
             Controls.Add(box); Controls.Add(copy); Controls.Add(close); Controls.Add(openLog); AcceptButton = close; CancelButton = close;
+        }
+    }
+
+    internal sealed class UpdateDialog : DarkDialog
+    {
+        public UpdateChoice Choice = UpdateChoice.None;
+        static string CleanNotes(string markdown)
+        {
+            if (string.IsNullOrWhiteSpace(markdown)) return "";
+            string s = markdown.Replace("\r\n", "\n").Replace("\r", "\n");
+            s = Regex.Replace(s, @"(?m)^\s{0,3}#{1,6}\s*", "");
+            s = Regex.Replace(s, @"(?m)^\s{0,3}[-*]\s+", "• ");
+            s = s.Replace("**", "").Replace("__", "").Replace("`", "");
+            s = Regex.Replace(s, @"\n{3,}", "\n\n");
+            return s.Trim().Replace("\n", "\r\n");
+        }
+        public UpdateDialog(UpdateRelease release) : base(Loc.T("发现新版本 " + release.Tag, "Update available " + release.Tag), 660, 520)
+        {
+            string heading = Loc.T("MuseDeck " + release.Tag + " 已发布", "MuseDeck " + release.Tag + " is available");
+            string sub = Loc.T("当前版本 v" + AppInfo.Version + "  ·  更新会打开 GitHub Release 页面，不会自动覆盖账号数据。",
+                               "Installed v" + AppInfo.Version + "  ·  Updating opens the GitHub release page; account data is never overwritten automatically.");
+            var title = new Label { Text = heading, AutoSize = false, Bounds = new Rectangle(24, 56, 612, 34), Font = new Font("Microsoft YaHei UI", 15f, FontStyle.Bold, GraphicsUnit.Point), ForeColor = Color.FromArgb(240, 245, 252) };
+            var subtitle = new Label { Text = sub, AutoSize = false, Bounds = new Rectangle(25, 94, 610, 34), ForeColor = Color.FromArgb(160, 176, 200) };
+            var notes = new TextBox
+            {
+                Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, WordWrap = true,
+                Text = string.IsNullOrWhiteSpace(release.Notes) ? Loc.T("作者没有填写本次更新说明。", "The author did not include release notes.") : CleanNotes(release.Notes),
+                Bounds = new Rectangle(24, 140, 612, 296), BackColor = Color.FromArgb(11, 17, 28), ForeColor = Color.FromArgb(207, 220, 238),
+                BorderStyle = BorderStyle.FixedSingle, Font = new Font("Microsoft YaHei UI", 9.3f, FontStyle.Regular, GraphicsUnit.Point)
+            };
+            var go = MakeButton(Loc.T("前往 GitHub 更新", "Open GitHub release"), 24, 460, 200, 38, true);
+            var later = MakeButton(Loc.T("稍后提醒", "Remind me later"), 236, 460, 160, 38, false);
+            var skip = MakeButton(Loc.T("跳过此版本", "Skip this version"), 408, 460, 180, 38, false);
+            skip.ForeColor = Color.FromArgb(190, 202, 220);
+            go.Click += delegate { Choice = UpdateChoice.OpenGitHub; DialogResult = DialogResult.OK; Close(); };
+            later.Click += delegate { Choice = UpdateChoice.Later; DialogResult = DialogResult.OK; Close(); };
+            skip.Click += delegate { Choice = UpdateChoice.Skip; DialogResult = DialogResult.OK; Close(); };
+            Controls.Add(title); Controls.Add(subtitle); Controls.Add(notes); Controls.Add(go); Controls.Add(later); Controls.Add(skip);
+            AcceptButton = go; CancelButton = later;
+            notes.TabStop = false;
+            Shown += delegate { notes.Select(0, 0); later.Focus(); };
         }
     }
 

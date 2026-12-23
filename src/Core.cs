@@ -50,6 +50,10 @@ namespace MuseLaunchpad
         public int LauncherWidth { get; set; }
         public int LauncherHeight { get; set; }
         public string Language { get; set; }
+        public string SkippedUpdateVersion { get; set; }
+        public string SnoozeUpdateVersion { get; set; }
+        public DateTime? UpdateSnoozeUntilUtc { get; set; }
+        public DateTime? LastUpdateCheckUtc { get; set; }
         public List<WorkbenchAccount> Accounts { get; set; }
         public WorkbenchState()
         {
@@ -183,6 +187,8 @@ namespace MuseLaunchpad
             if (s.LauncherWidth < 720) s.LauncherWidth = 860;
             if (s.LauncherHeight < 620) s.LauncherHeight = 764;
             foreach (var a in s.Accounts) if (a.Tag == null) a.Tag = "";
+            if (s.SkippedUpdateVersion == null) s.SkippedUpdateVersion = "";
+            if (s.SnoozeUpdateVersion == null) s.SnoozeUpdateVersion = "";
         }
 
         public static void Save(WorkbenchState state)

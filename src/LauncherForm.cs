@@ -63,6 +63,10 @@ namespace MuseLaunchpad
         Rectangle normalBounds;
         bool placementDirty, selectionBarInit;
         bool closeSheetOpen, allowNativeClose, finalCleanupDone, openSheetAfterExpand;
+        bool updateChecking, autoUpdatePrompted;
+        double updateSpinner;
+        string availableUpdateVersion;
+        UpdateRelease availableRelease;
         string overlayHover, overlayPressed, pendingCloseAction;
         int lastWarmCount = -1;
         enum WindowFx { None, Startup, HideToTray, RestoreTray, Exit, MiniCollapse, MiniExpand }
@@ -285,6 +289,7 @@ namespace MuseLaunchpad
             fxStartLocation = Location; fxFrom = Bounds; fxTo = Bounds; windowFxTime = 0; windowFx = WindowFx.Startup; Opacity = 0;
             listReveal.Snap(0); listReveal.Target = 1;
             if (selectedId != null) await ActivateAsync(selectedId);
+            var autoUpdate = AutoCheckUpdatesAsync();
         }
 
         void OnActivatedHandler(object sender, EventArgs e)
@@ -451,6 +456,7 @@ namespace MuseLaunchpad
             }
             else if (searchBox.Visible) searchBox.Visible = false;
             if (anyStarting) spinner += dt * 4.2;
+            if (updateChecking) updateSpinner += dt * 4.6;
             frameNo++;
             if (frameNo % 8 == 0)
             {
@@ -753,7 +759,7 @@ namespace MuseLaunchpad
             }
         }
 
-        static readonly string[] ToolIds = { "search", "topmost", "mini", "layout", "lang", "more" };
+        static readonly string[] ToolIds = { "search", "topmost", "mini", "layout", "lang", "update", "more" };
         RectangleF TitleToolRect(string id, int index)
         {
             float w = ClientSize.Width;
@@ -777,6 +783,13 @@ namespace MuseLaunchpad
             if (id == "mini") return state.MiniMode ? Loc.T("展开完整多开框", "Expand full MuseDeck") : Loc.T("切换迷你悬浮条", "Switch to mini floating bar");
             if (id == "layout") return Loc.T("平铺当前在线的官方窗口", "Tile running official windows");
             if (id == "lang") return Loc.T("Switch to English interface", "切换到中文界面");
+            if (id == "update")
+            {
+                if (updateChecking) return Loc.T("正在检查更新…", "Checking for updates…");
+                if (!string.IsNullOrEmpty(availableUpdateVersion) && !IsUpdateSuppressed(availableUpdateVersion))
+                    return Loc.T("发现新版本 v" + availableUpdateVersion + " · 点击查看", "Update v" + availableUpdateVersion + " available · click to view");
+                return Loc.T("检查更新", "Check for updates");
+            }
             if (id == "more") return Loc.T("更多工具", "More tools");
             return null;
         }
@@ -797,7 +810,8 @@ namespace MuseLaunchpad
                 {
                     string id = ToolIds[i]; var r = TitleToolRect(id, i); float cx = r.X + r.Width / 2f, cy = r.Y + r.Height / 2f;
                     bool hov = titleHover == id || titlePressed == id;
-                    bool active = (id == "topmost" && state.AlwaysOnTop) || (id == "search" && searchAnim.Target > 0.5);
+                    bool updateHot = !string.IsNullOrEmpty(availableUpdateVersion) && !IsUpdateSuppressed(availableUpdateVersion);
+                    bool active = (id == "topmost" && state.AlwaysOnTop) || (id == "search" && searchAnim.Target > 0.5) || (id == "update" && (updateChecking || updateHot));
                     double glow = Fx.Clamp01(titleGlow.Value);
                     if (hov && glow > .01) using (var b = new SolidBrush(Color.FromArgb((int)((titlePressed == id ? 52 : 30) * glow), 148, 163, 184))) Fill(g, b, r, 10f);
                     Color ic = active ? Accent : Fx.Mix(Color.FromArgb(148, 163, 184), Color.FromArgb(232, 238, 247), glow);
@@ -815,8 +829,14 @@ namespace MuseLaunchpad
                         else if (id == "mini") { DrawRound(g, p, new RectangleF(cx - 7, cy - 5, 14, 10), 2.5f); g.DrawLine(p, cx + 2, cy, cx + 5, cy); }
                         else if (id == "layout") { DrawRound(g, p, new RectangleF(cx - 7, cy - 6, 6, 12), 1.5f); DrawRound(g, p, new RectangleF(cx + 1, cy - 6, 6, 12), 1.5f); }
                         else if (id == "lang") { g.DrawEllipse(p, cx - 7, cy - 7, 14, 14); g.DrawLine(p, cx - 7, cy, cx + 7, cy); g.DrawEllipse(p, cx - 3.2f, cy - 7, 6.4f, 14); }
+                        else if (id == "update")
+                        {
+                            if (updateChecking) g.DrawArc(p, cx - 7, cy - 7, 14, 14, (float)(updateSpinner * 180 / Math.PI), 250);
+                            else { g.DrawLine(p, cx, cy - 7, cx, cy + 3); g.DrawLines(p, new[] { new PointF(cx - 4, cy - 1), new PointF(cx, cy + 3), new PointF(cx + 4, cy - 1) }); g.DrawLine(p, cx - 7, cy + 7, cx + 7, cy + 7); }
+                        }
                         else { g.FillEllipse(b, cx - 6.5f, cy - 1.5f, 3, 3); g.FillEllipse(b, cx - 1.5f, cy - 1.5f, 3, 3); g.FillEllipse(b, cx + 3.5f, cy - 1.5f, 3, 3); }
                     }
+                    if (id == "update" && updateHot) using (var dot = new SolidBrush(Good)) g.FillEllipse(dot, r.Right - 9, r.Y + 4, 5, 5);
                 }
             }
             else
@@ -1527,6 +1547,7 @@ namespace MuseLaunchpad
             if (id == "mini") { ToggleMini(); return; }
             if (id == "layout") { TileWindows(); return; }
             if (id == "lang") { ToggleLanguage(); return; }
+            if (id == "update") { var ign = CheckForUpdatesAsync(true); return; }
             if (id == "more") { ShowToolsMenu(); return; }
             await Task.FromResult(0);
         }
@@ -1629,9 +1650,99 @@ namespace MuseLaunchpad
             manager.MoveWindowTo(id, x, y, ww, hh, false); v.Account.Window = new WindowPlacement { Left = x, Top = y, Width = ww, Height = hh }; placementDirty = true; ShowNotice("已将 " + v.Account.DisplayName + " 的官方窗口居中");
         }
 
+        bool IsUpdateSuppressed(string version)
+        {
+            if (string.IsNullOrEmpty(version)) return false;
+            if (string.Equals(state.SkippedUpdateVersion, version, StringComparison.OrdinalIgnoreCase)) return true;
+            return state.UpdateSnoozeUntilUtc.HasValue && state.UpdateSnoozeUntilUtc.Value > DateTime.UtcNow
+                && string.Equals(state.SnoozeUpdateVersion, version, StringComparison.OrdinalIgnoreCase);
+        }
+
+        async Task AutoCheckUpdatesAsync()
+        {
+            await Task.Delay(3200);
+            if (exiting) return;
+            if (state.LastUpdateCheckUtc.HasValue && DateTime.UtcNow - state.LastUpdateCheckUtc.Value < TimeSpan.FromHours(12)) return;
+            await CheckForUpdatesAsync(false);
+        }
+
+        async Task CheckForUpdatesAsync(bool manual)
+        {
+            if (updateChecking)
+            {
+                if (manual) ShowNotice(Loc.T("正在检查更新，请稍候…", "Checking for updates, please wait…"));
+                return;
+            }
+            updateChecking = true; updateSpinner = 0; Invalidate();
+            if (manual) ShowNotice(Loc.T("正在检查更新…", "Checking for updates…"));
+            UpdateCheckResult result;
+            try { result = await Task.Run(delegate { return UpdateService.CheckLatest(); }); }
+            catch (Exception ex) { result = new UpdateCheckResult { Error = ex.Message }; }
+            updateChecking = false;
+            if (result.Success) { state.LastUpdateCheckUtc = DateTime.UtcNow; SaveState(); }
+            if (exiting) return;
+            if (!result.Success)
+            {
+                Invalidate();
+                if (manual)
+                {
+                    string msg = Loc.T("暂时无法连接 GitHub Releases。\n\n", "Could not reach GitHub Releases.\n\n") + result.Error
+                        + Loc.T("\n\n你可以手动打开：\n", "\n\nYou can open the releases page manually:\n") + AppInfo.ReleasesPage;
+                    using (var d = new InfoDialog(Loc.T("检查更新失败", "Update check failed"), msg, 620, 300)) d.ShowDialog(this);
+                }
+                return;
+            }
+            if (!result.Available)
+            {
+                availableUpdateVersion = null; availableRelease = null; Invalidate();
+                if (manual)
+                {
+                    string msg = Loc.T("当前版本 v" + AppInfo.Version + " 已经是最新正式版。\n\n检查来源：GitHub Releases\n", "You are running the latest stable version, v" + AppInfo.Version + ".\n\nSource: GitHub Releases\n") + AppInfo.ReleasesPage;
+                    using (var d = new InfoDialog(Loc.T("已是最新版", "You're up to date"), msg, 600, 280)) d.ShowDialog(this);
+                }
+                return;
+            }
+            availableUpdateVersion = result.Release.Version; availableRelease = result.Release; Invalidate();
+            bool suppressed = IsUpdateSuppressed(result.Release.Version);
+            if (!manual)
+            {
+                if (suppressed || autoUpdatePrompted) return;
+                if (!Visible || WindowState == FormWindowState.Minimized || closeSheetOpen) return;
+                autoUpdatePrompted = true;
+            }
+            UpdateChoice choice = UpdateChoice.None;
+            using (var d = new UpdateDialog(result.Release)) { d.ShowDialog(this); choice = d.Choice; }
+            if (choice == UpdateChoice.OpenGitHub)
+            {
+                state.SnoozeUpdateVersion = result.Release.Version; state.UpdateSnoozeUntilUtc = DateTime.UtcNow.AddHours(24); SaveState();
+                try
+                {
+                    Process.Start(new ProcessStartInfo(result.Release.HtmlUrl) { UseShellExecute = true });
+                    ShowNotice(Loc.T("已在浏览器打开 GitHub Release 页面，下载最新安装包即可更新", "Opened the GitHub release in your browser. Download the latest package to update."));
+                }
+                catch (Exception ex) { ShowNotice(Loc.T("无法打开浏览器：", "Could not open the browser: ") + ex.Message); }
+            }
+            else if (choice == UpdateChoice.Later)
+            {
+                state.SnoozeUpdateVersion = result.Release.Version; state.UpdateSnoozeUntilUtc = DateTime.UtcNow.AddHours(24); SaveState();
+                ShowNotice(Loc.T("已选择稍后提醒：24 小时内不再自动提示 v" + result.Release.Version, "Remind me later: v" + result.Release.Version + " will not be auto-prompted for 24 hours."));
+            }
+            else if (choice == UpdateChoice.Skip)
+            {
+                state.SkippedUpdateVersion = result.Release.Version; state.SnoozeUpdateVersion = ""; state.UpdateSnoozeUntilUtc = null; SaveState();
+                ShowNotice(Loc.T("已跳过 v" + result.Release.Version + "，这个版本不会再自动提示", "Skipped v" + result.Release.Version + ". This version will not be auto-prompted again."));
+            }
+            Invalidate();
+        }
+
         void ShowToolsMenu()
         {
             var m = DarkMenu();
+            string updateLabel = !string.IsNullOrEmpty(availableUpdateVersion) && !IsUpdateSuppressed(availableUpdateVersion)
+                ? Loc.T("检查更新（发现 v" + availableUpdateVersion + "）…", "Check for updates (v" + availableUpdateVersion + " available)…")
+                : Loc.T("检查更新…", "Check for updates…");
+            m.Items.Add(updateLabel, null, delegate { var ign = CheckForUpdatesAsync(true); });
+            m.Items.Add(new ToolStripSeparator());
             m.Items.Add("诊断与状态…", null, delegate { var ign = ShowDiagnosticsAsync(); });
             m.Items.Add("检查官方版本兼容性", null, delegate { var ign = ShowCompatibilityAsync(); });
             m.Items.Add(new ToolStripSeparator());
@@ -1681,7 +1792,7 @@ namespace MuseLaunchpad
             if (Loc.English) return BuildEnglishDiagnosticReport();
             var sb = new System.Text.StringBuilder();
             sb.AppendLine("MuseDeck 诊断报告  " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
-            sb.AppendLine("程序版本：MuseDeck 2.3.2 · Muse 多开框（官方窗口直启，无内嵌）");
+            sb.AppendLine("程序版本：MuseDeck " + AppInfo.Version + " · Muse 多开框（官方窗口直启，无内嵌）");
             sb.AppendLine("多开运行副本：" + Maintenance.RuntimeVersion());
             sb.AppendLine("热账号上限：" + state.MaxWarm + "   在线：" + WarmCount + "   估算内存：" + (memoryMb >= 0 ? memoryMb + " MB" : "休眠"));
             sb.AppendLine("自动重试：" + (state.AutoRetry ? "开" : "关") + "   后台休眠：" + (state.IdleMinutes > 0 ? state.IdleMinutes + " 分钟" : "关") + "   全局快捷键：" + (state.HotkeysEnabled ? (hotkeysRegistered ? "已注册" : "部分未注册") : "关"));
@@ -1705,7 +1816,7 @@ namespace MuseLaunchpad
         {
             var sb = new System.Text.StringBuilder();
             sb.AppendLine("MuseDeck diagnostic report  " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
-            sb.AppendLine("Version: MuseDeck 2.3.2 (native official windows, no embedding)");
+            sb.AppendLine("Version: MuseDeck " + AppInfo.Version + " (native official windows, no embedding)");
             sb.AppendLine("Runtime: " + Maintenance.RuntimeVersion());
             sb.AppendLine("Warm limit: " + state.MaxWarm + "   Online: " + WarmCount + "   Estimated memory: " + (memoryMb >= 0 ? memoryMb + " MB" : "asleep"));
             sb.AppendLine("Auto-retry: " + (state.AutoRetry ? "on" : "off") + "   Idle sleep: " + (state.IdleMinutes > 0 ? state.IdleMinutes + " min" : "off") + "   Hotkeys: " + (state.HotkeysEnabled ? (hotkeysRegistered ? "registered" : "partially registered") : "off") + "   Language: " + state.Language);
