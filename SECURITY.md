@@ -51,4 +51,4 @@ Out of scope for this repository:
 - Runtime copy no longer uses destructive `/MIR`; it uses `/E` into the validated private runtime directory.
 - Process termination validates both the private runtime executable path and recorded process start time. Graceful close is attempted before forced tree termination.
 - Pre-restore safety copy is retained until the restored account's official window starts successfully.
-- GitHub Actions builds and runs policy/path tests; releases publish `SHA256SUMS.txt`.
+- CI workflow definitions build and run policy/path tests on Windows; the same definitions are mirrored in `ci-templates/` and become active after they are present in `.github/workflows/` on the default branch. Releases publish `SHA256SUMS.txt`.

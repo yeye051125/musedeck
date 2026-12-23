@@ -1,0 +1,32 @@
+name: Build and test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Build and run policy + path safety tests
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & .\tests\run-tests.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Upload built launcher
+        uses: actions/upload-artifact@v4
+        with:
+          name: MuseDeck-ci-${{ github.sha }}
+          path: dist/MuseWorkbench.exe
+          if-no-files-found: error

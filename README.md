@@ -234,7 +234,7 @@ if (-not $expected -or $actual -ne $expected) { throw "SHA-256 mismatch - do not
 - **进程身份校验**：运行记录新增进程启动时间。接管、清理遗留实例或终止之前，同时核对进程名、可执行文件必须位于 MuseDeck 私有 `runtime` 目录、以及启动时间与记录一致，避免 PID 复用误杀。
 - **先礼后兵**：停止账号先发送正常关闭请求并等待最多 1.5 秒。官方 Muse 常把关闭转为隐藏到托盘而不会退出；日志会如实记录，然后才对本程序验证过的自有进程执行有界强制回收。强杀仍可能丢失官方尚未落盘的状态，所以重要操作前请先备份并尽量手动正常退出。
 - **第二实例**：再次双击 MuseDeck 不再静默退出，而是通过本机命名事件唤回已有窗口（包括最小化的窗口）。
-- **自动化与披露**：GitHub Actions 在 Windows 上构建并运行测试；安全问题和破坏性数据问题请走私密披露，见 [SECURITY.md](SECURITY.md)，版本变化见 [CHANGELOG.md](CHANGELOG.md)。
+- **自动化与披露**：CI 工作流定义随源码包提供，并镜像在 `ci-templates/`；推送到 `.github/workflows/` 后，GitHub Actions 会在 Windows 上构建并运行测试。安全问题和破坏性数据问题请走私密披露，见 [SECURITY.md](SECURITY.md)，版本变化见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 动效
 
@@ -317,6 +317,7 @@ musedeck/
 ├─ scripts/InstallSafety.ps1# 安装/卸载路径护栏与归属标记
 ├─ tests/                   # C# 策略测试与 PowerShell 路径安全测试
 ├─ .github/workflows/       # Windows CI 构建测试、标签发布流程
+├─ ci-templates/            # 同内容的 CI 定义镜像，供无 workflow scope 时启用
 ├─ SECURITY.md              # 私密漏洞披露、信任边界与已知限制
 ├─ CHANGELOG.md             # 版本变更记录
 ├─ build.ps1                # 用系统自带 csc 构建

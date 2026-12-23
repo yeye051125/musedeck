@@ -21,7 +21,7 @@
 - Launching a second instance now restores/activates the existing MuseDeck window instead of silently exiting.
 - Added C# policy tests (32 assertions) for version/update rules, process creation-time checks and owned-runtime path validation.
 - Added PowerShell path-safety tests for destructive-operation guards.
-- Added GitHub Actions CI for build/tests and tag-driven release asset builds with SHA-256.
+- Added GitHub Actions CI definitions for Windows build/tests and tag-driven release asset builds with SHA-256. The definitions are in the source package and mirrored in `ci-templates/`; GitHub executes them once `.github/workflows/` is present on the default branch.
 - Releases include `SHA256SUMS.txt`; README AI install/update prompts require checksum verification.
 - Added `SECURITY.md`, changelog and issue templates.
 - Public installer default moved from `D:\AI\MuseDeck` to `%LOCALAPPDATA%\Programs\MuseDeck`; explicit non-system drive paths remain supported.
