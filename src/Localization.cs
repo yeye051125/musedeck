@@ -165,6 +165,7 @@ namespace MuseLaunchpad
             P(@"^从多开框移除「(.+)」？\n\n只移除多开框里的账号卡片；官方登录配置副本仍保留在本机，不影响原切换器快照和官方 Muse。$", "Remove \"$1\" from MuseDeck?\n\nOnly the card is removed. Its local official profile copy stays on this computer; original switcher snapshots and official Muse are untouched."),
             P(@"^切换账号时会最小化其他在线官方窗口$", "Other online official windows will be minimized when switching accounts"),
             P(@"^切换账号时保留其他官方窗口原状$", "Other official windows keep their current state when switching accounts"),
+            P(@"^(.+) 的窗口无法从托盘恢复，正在重新冷启动…$", "$1 could not be restored from the tray. Cold-restarting…"),
             P(@"^已接管 (\d+) 个仍在运行的官方账号，没有打断它们$", "Adopted $1 running official accounts without interruption"),
         };
         static KeyValuePair<string, string> P(string pattern, string replacement) { return new KeyValuePair<string, string>(pattern, replacement); }

@@ -371,9 +371,37 @@ namespace MuseLaunchpad
                 IntPtr h = e.WindowHandle;
                 if (h == IntPtr.Zero || !IsWindow(h))
                 {
-                    try { e.Process.Refresh(); h = e.Process.MainWindowHandle; e.WindowHandle = h; } catch { h = IntPtr.Zero; }
+                    try { e.Process.Refresh(); h = e.Process.MainWindowHandle; if (h != IntPtr.Zero) e.WindowHandle = h; } catch { h = IntPtr.Zero; }
                 }
-                if (h == IntPtr.Zero || !IsWindow(h)) return false;
+                // Hidden-to-tray is NOT the same as minimized. Showing its raw HWND
+                // produces a visible but unpainted shell. Use the official tray action.
+                bool hiddenToTray = h == IntPtr.Zero || !IsWindow(h) || (!IsWindowVisible(h) && !IsIconic(h));
+                if (hiddenToTray)
+                {
+                    AppPaths.Log("INFO", "检测到官方实例隐藏到托盘，调用其自身托盘恢复 " + id + " PID=" + e.Process.Id);
+                    bool restoredByTray = MuseTrayActivator.Restore(e.Process);
+                    if (!restoredByTray)
+                    {
+                        AppPaths.Log("WARN", "官方托盘恢复不可用，交由上层冷重启 " + id + " PID=" + e.Process.Id);
+                        return false;
+                    }
+                    try
+                    {
+                        e.Process.Refresh();
+                        IntPtr restored = e.Process.MainWindowHandle;
+                        if (restored == IntPtr.Zero) restored = FindWindowForPid(e.Process.Id);
+                        if (restored != IntPtr.Zero) e.WindowHandle = restored;
+                        h = e.WindowHandle;
+                    }
+                    catch { }
+                    if (h == IntPtr.Zero || !IsWindow(h) || !IsWindowVisible(h)) return false;
+                    BringWindowToTop(h);
+                    SetWindowPos(h, IntPtr.Zero, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0040);
+                    SwitchToThisWindow(h, true);
+                    SetForegroundWindow(h);
+                    AppPaths.Log("INFO", "已通过官方托盘恢复并唤回独立官方窗口 " + id + " HWND=" + h);
+                    return true;
+                }
                 try
                 {
                     if (IsIconic(h)) ShowWindowAsync(h, 9);
