@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability privately
+    url: https://github.com/yeye051125/musedeck/security/advisories/new
+    about: Do not disclose destructive-data or account-safety issues in public issues.

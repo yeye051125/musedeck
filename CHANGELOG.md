@@ -1,0 +1,48 @@
+# Changelog
+
+## v2.4.1 — 2026-12-23 — Security and release hardening
+
+### Data safety
+
+- Installer now accepts only a dedicated child of per-user `LocalAppData\Programs` or a dedicated folder on a non-system drive. Protected, system, network, junction and non-empty unowned directories are refused.
+- New path-bound `.portable-data` marker; legacy `portable` markers remain upgradable.
+- Uninstaller validates ownership first, refuses reparse points, prints full path/file count/size and requires typing `REMOVE`. Non-interactive destruction requires explicit `-Yes`.
+- Removed destructive `robocopy /MIR`; runtime copy now uses non-deleting `/E` into the validated private runtime directory.
+- Restored-profile safety copy is no longer deleted immediately; it is retained until the restored account's official window starts successfully.
+
+### Process safety
+
+- Run records now include process creation time; adoption and orphan cleanup reject PID-reuse mismatches.
+- Termination validates the private runtime image path and creation time before acting.
+- Stop first sends a normal close request and waits up to 1.5 seconds. If official Muse only hides to tray, logs that fact and then performs a bounded forced tree cleanup.
+
+### Reliability and trust
+
+- Launching a second instance now restores/activates the existing MuseDeck window instead of silently exiting.
+- Added C# policy tests (32 assertions) for version/update rules, process creation-time checks and owned-runtime path validation.
+- Added PowerShell path-safety tests for destructive-operation guards.
+- Added GitHub Actions CI for build/tests and tag-driven release asset builds with SHA-256.
+- Releases include `SHA256SUMS.txt`; README AI install/update prompts require checksum verification.
+- Added `SECURITY.md`, changelog and issue templates.
+- Public installer default moved from `D:\AI\MuseDeck` to `%LOCALAPPDATA%\Programs\MuseDeck`; explicit non-system drive paths remain supported.
+
+### Known follow-ups
+
+- Authenticode signing is not yet configured.
+- `LauncherForm.cs` remains large; split only after broader regression coverage exists.
+- The version-pinned modified official runtime remains the largest compatibility and trust risk. A supported upstream integration or a separately governed compatibility strategy is still required.
+
+## v2.4.0 — 2026-12-23
+
+- Added background and manual GitHub release update checks.
+- Added update dialog with Open GitHub, Remind me later (24 hours), and Skip this version.
+- Added AI update prompt to README.
+
+## v2.3.2 — 2026-12-23
+
+- Restored hidden-to-tray official windows through the exact per-process `H.NotifyIcon` callback instead of UI Automation or raw `ShowWindow`.
+- Fixed blank/light native titlebar shell after recall.
+
+## v2.3.0 — 2026-12-23
+
+- Added switchable Chinese/English interface and MuseDeck branding.

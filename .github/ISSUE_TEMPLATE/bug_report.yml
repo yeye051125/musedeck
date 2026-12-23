@@ -1,0 +1,56 @@
+name: Bug report
+description: Report a reproducible problem in MuseDeck
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for testing MuseDeck. Remove account names, chat text, tokens, full logs, profile data and backup archives before posting.
+        For security or destructive-data issues use Security → Advisories → Report a vulnerability instead.
+  - type: input
+    id: version
+    attributes:
+      label: MuseDeck version
+      placeholder: v2.4.1
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version and display scaling
+      placeholder: Windows 11 23H2, 125%
+    validations:
+      required: true
+  - type: input
+    id: muse
+    attributes:
+      label: Official Muse version
+      placeholder: 6.36.100.0
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Use generic labels such as Account A/B; do not paste private content.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected and actual result
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Redacted diagnostics
+      description: Version, account count, state (online/hidden), relevant log lines only. No tokens or chat text.
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy check
+      options:
+        - label: I removed tokens, chat content, personal paths and account identifiers from this report.
+          required: true

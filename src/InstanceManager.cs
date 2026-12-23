@@ -33,6 +33,7 @@ namespace MuseLaunchpad
     {
         public int Pid { get; set; }
         public string AccountId { get; set; }
+        public long StartTimeUtcTicks { get; set; }
     }
 
     internal sealed class RunRecordState
@@ -52,6 +53,7 @@ namespace MuseLaunchpad
         [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
         [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
         [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int cmd);
+        [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
         [DllImport("user32.dll")] static extern bool ShowWindowAsync(IntPtr h, int cmd);
         [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
         [DllImport("user32.dll")] static extern bool BringWindowToTop(IntPtr h);
@@ -81,7 +83,6 @@ namespace MuseLaunchpad
                 try
                 {
                     var rec = json.Deserialize<RunRecordState>(File.ReadAllText(AppPaths.RunRecord, Encoding.UTF8));
-                    string marker = Path.GetFullPath(AppPaths.RuntimeDir).TrimEnd('\\') + "\\";
                     if (rec != null && rec.Processes != null)
                         foreach (var t in rec.Processes)
                         {
@@ -89,8 +90,13 @@ namespace MuseLaunchpad
                             {
                                 var p = Process.GetProcessById(t.Pid);
                                 if (p.HasExited) continue;
-                                string path = p.MainModule.FileName;
-                                if (!path.StartsWith(marker, StringComparison.OrdinalIgnoreCase) || !string.Equals(p.ProcessName, "Muse.Root", StringComparison.OrdinalIgnoreCase)) continue;
+                                long actualStart;
+                                if (!IsOwnedRootProcess(p, out actualStart)) continue;
+                                if (!ProcessPolicy.StartTimeMatches(t.StartTimeUtcTicks, actualStart))
+                                {
+                                    AppPaths.Log("WARN", "跳过启动时间不匹配的旧记录，PID 可能已被复用 PID=" + t.Pid);
+                                    continue;
+                                }
                                 IntPtr h = FindWindowForPid(t.Pid);
                                 DateTime started; try { started = p.StartTime.ToUniversalTime(); } catch { started = DateTime.UtcNow; }
                                 entries[t.AccountId] = new InstanceEntry { AccountId = t.AccountId, Process = p, WindowHandle = h, Status = InstanceStatus.Running, StartedUtc = started };
@@ -205,7 +211,7 @@ namespace MuseLaunchpad
                 if (existing != null)
                 {
                     // A crashed entry may still own a process; clean it before a fresh cold start.
-                    try { if (existing.Process != null && !existing.Process.HasExited) KillTree(existing.Process.Id); } catch { }
+                    try { if (existing.Process != null && !existing.Process.HasExited) ForceStopOwned(existing.Process, 0); } catch { }
                     entries.Remove(account.Id);
                 }
                 if (!File.Exists(AppPaths.RuntimeExe))
@@ -286,13 +292,14 @@ namespace MuseLaunchpad
                             entry.WindowHandle = hwnd;
                             entry.Status = InstanceStatus.Running;
                             if (entry.DesiredPlacement != null) ApplyPlacementLocked(entry, entry.DesiredPlacement);
+                            Maintenance.DiscardRestoreSafetyCopies(entry.AccountId);
                             AppPaths.Log("INFO", "独立官方窗口就绪 " + entry.AccountId + " HWND=" + hwnd + " PID=" + entry.Process.Id + " elapsed=" + LastRunSecondsLocked(entry) + "s");
                             changed = true;
                         }
                         else if ((DateTime.UtcNow - entry.StartedUtc).TotalSeconds > 35)
                         {
                             int pid = 0; try { pid = entry.Process.Id; } catch { }
-                            if (pid != 0) KillTree(pid);
+                            if (pid != 0) ForceStopOwned(entry.Process, 0);
                             entry.ExitedUtc = DateTime.UtcNow;
                             entry.Status = InstanceStatus.Crashed;
                             entry.LastError = "等待官方窗口超时（35 秒），点击重试。";
@@ -356,8 +363,7 @@ namespace MuseLaunchpad
                             entry.Process.Refresh();
                             if (!entry.Process.HasExited)
                             {
-                                KillTree(pid);
-                                try { entry.Process.WaitForExit(5000); } catch { }
+                                StopOwnedEntry(entry, 1500);
                                 Thread.Sleep(260);
                             }
                         }
@@ -378,7 +384,7 @@ namespace MuseLaunchpad
             {
                 foreach (var e in entries.Values)
                 {
-                    if (e.Process != null) { try { if (!e.Process.HasExited) KillTree(e.Process.Id); } catch { } }
+                    if (e.Process != null) { try { if (!e.Process.HasExited) ForceStopOwned(e.Process, 0); } catch { } }
                 }
                 entries.Clear();
                 SaveRecordLocked();
@@ -560,7 +566,7 @@ namespace MuseLaunchpad
                 foreach (var e in entries.Values)
                 {
                     if (e.Status != InstanceStatus.Starting && e.Status != InstanceStatus.Running) continue;
-                    try { if (e.Process != null && !e.Process.HasExited) rec.Processes.Add(new TrackedProcess { Pid = e.Process.Id, AccountId = e.AccountId }); } catch { }
+                    try { if (e.Process != null && !e.Process.HasExited) rec.Processes.Add(new TrackedProcess { Pid = e.Process.Id, AccountId = e.AccountId, StartTimeUtcTicks = ReadStartTicks(e.Process) }); } catch { }
                 }
                 string tmp = AppPaths.RunRecord + ".tmp";
                 File.WriteAllText(tmp, json.Serialize(rec), new UTF8Encoding(false));
@@ -570,15 +576,94 @@ namespace MuseLaunchpad
             catch (Exception ex) { AppPaths.Log("WARN", "记录运行实例失败: " + ex.Message); }
         }
 
-        static void KillTree(int pid)
+        static long ReadStartTicks(Process p)
         {
+            try { return p == null || p.HasExited ? 0 : p.StartTime.ToUniversalTime().Ticks; }
+            catch { return 0; }
+        }
+
+        // Verify BOTH the executable inside our private runtime directory and the
+        // process creation time before sending any termination request.
+        static bool IsOwnedRootProcess(Process p, out long actualStartTicks)
+        {
+            actualStartTicks = 0;
+            try
+            {
+                if (p == null || p.HasExited) return false;
+                if (!string.Equals(p.ProcessName, "Muse.Root", StringComparison.OrdinalIgnoreCase)) return false;
+                actualStartTicks = ReadStartTicks(p);
+                if (actualStartTicks <= 0) return false;
+                return ProcessPolicy.IsOwnedRuntimeImage(p.MainModule.FileName, AppPaths.RuntimeDir);
+            }
+            catch { return false; }
+        }
+
+        static bool ForceStopOwned(Process p, long expectedStartTicks)
+        {
+            long actualStart;
+            if (!IsOwnedRootProcess(p, out actualStart))
+            {
+                AppPaths.Log("WARN", "拒绝终止：进程已退出或不属于 MuseDeck 自有运行时");
+                return false;
+            }
+            if (!ProcessPolicy.StartTimeMatches(expectedStartTicks, actualStart))
+            {
+                AppPaths.Log("WARN", "拒绝终止：进程启动时间与记录不符，可能发生了 PID 复用 PID=" + p.Id);
+                return false;
+            }
+            int pid = p.Id;
             var psi = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "taskkill.exe"), "/PID " + pid + " /T /F")
             {
                 UseShellExecute = false,
                 CreateNoWindow = true,
                 WindowStyle = ProcessWindowStyle.Hidden
             };
-            try { using (var p = Process.Start(psi)) { p.WaitForExit(6000); } } catch { }
+            try
+            {
+                using (var killer = Process.Start(psi)) { if (killer != null) killer.WaitForExit(6000); }
+                try { p.WaitForExit(2500); } catch { }
+                return p.HasExited;
+            }
+            catch { return false; }
+        }
+
+        static bool TryGracefulExit(Process p, IntPtr recordedWindow, int graceMs)
+        {
+            IntPtr h = recordedWindow;
+            if (h == IntPtr.Zero || !IsWindow(h)) h = FindWindowForPid(p.Id);
+            try
+            {
+                if (h != IntPtr.Zero) PostMessage(h, 0x0010, IntPtr.Zero, IntPtr.Zero); // WM_CLOSE
+                else p.CloseMainWindow();
+            }
+            catch { }
+            var sw = Stopwatch.StartNew();
+            while (sw.ElapsedMilliseconds < graceMs)
+            {
+                try { if (p.HasExited) return true; } catch { return true; }
+                Thread.Sleep(60);
+            }
+            try { return p.HasExited; } catch { return true; }
+        }
+
+        static bool StopOwnedEntry(InstanceEntry entry, int graceMs)
+        {
+            Process p = entry == null ? null : entry.Process;
+            long expected = ReadStartTicks(p);
+            long actual;
+            if (!IsOwnedRootProcess(p, out actual)) return false;
+            if (!ProcessPolicy.StartTimeMatches(expected, actual)) return false;
+            try
+            {
+                if (TryGracefulExit(p, entry.WindowHandle, graceMs))
+                {
+                    AppPaths.Log("INFO", "已通过正常关闭请求退出官方实例 PID=" + p.Id);
+                    return true;
+                }
+            }
+            catch { }
+            AppPaths.Log("INFO", "官方程序未在宽限期退出（可能把关闭转为托盘隐藏），执行受控强制回收 PID=" + p.Id);
+            return ForceStopOwned(p, expected);
         }
 
         // Only kills roots recorded by a previous run of this launcher. Other copies
@@ -592,19 +677,21 @@ namespace MuseLaunchpad
                 var rec = json.Deserialize<RunRecordState>(File.ReadAllText(AppPaths.RunRecord, Encoding.UTF8));
                 if (rec != null && rec.Processes != null)
                 {
-                    string marker = Path.GetFullPath(AppPaths.RuntimeDir).TrimEnd('\\') + "\\";
                     foreach (var t in rec.Processes)
                     {
                         try
                         {
                             var p = Process.GetProcessById(t.Pid);
                             if (p.HasExited) continue;
-                            string path = p.MainModule.FileName;
-                            if (path.StartsWith(marker, StringComparison.OrdinalIgnoreCase) && string.Equals(p.ProcessName, "Muse.Root", StringComparison.OrdinalIgnoreCase))
+                            long actual;
+                            if (!IsOwnedRootProcess(p, out actual)) continue;
+                            if (!ProcessPolicy.StartTimeMatches(t.StartTimeUtcTicks, actual))
                             {
-                                AppPaths.Log("INFO", "清理上次遗留的多开实例 PID=" + t.Pid);
-                                KillTree(t.Pid);
+                                AppPaths.Log("WARN", "清理遗留实例时跳过启动时间不匹配的记录 PID=" + t.Pid);
+                                continue;
                             }
+                            AppPaths.Log("INFO", "清理上次遗留的多开实例 PID=" + t.Pid);
+                            ForceStopOwned(p, t.StartTimeUtcTicks);
                         }
                         catch { }
                     }

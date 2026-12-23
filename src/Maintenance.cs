@@ -53,8 +53,9 @@ namespace MuseLaunchpad
                 ZipFile.ExtractToDirectory(zip, temp);
                 if (Directory.Exists(data)) Directory.Move(data, safety);
                 Directory.Move(temp, data);
-                try { if (Directory.Exists(safety)) Directory.Delete(safety, true); } catch { }
-                AppPaths.Log("INFO", "账号恢复完成 " + id + " from=" + Path.GetFileName(zip));
+                // Keep the pre-restore safety copy until this account's official
+                // window has actually started successfully on the restored data.
+                AppPaths.Log("INFO", "账号恢复完成 " + id + " from=" + Path.GetFileName(zip) + " safety=" + Path.GetFileName(safety));
                 return Path.GetFileName(zip);
             }
             catch
@@ -63,6 +64,26 @@ namespace MuseLaunchpad
                 try { if (Directory.Exists(temp)) Directory.Delete(temp, true); } catch { }
                 throw;
             }
+        }
+
+        public static void DiscardRestoreSafetyCopies(string id)
+        {
+            try
+            {
+                string data = AppPaths.ProfileDir(id);
+                string parent = Path.GetDirectoryName(data);
+                if (string.IsNullOrEmpty(parent) || !Directory.Exists(parent)) return;
+                foreach (string dir in Directory.GetDirectories(parent, Path.GetFileName(data) + ".before-restore-*"))
+                {
+                    try
+                    {
+                        Directory.Delete(dir, true);
+                        AppPaths.Log("INFO", "恢复后的账号已成功启动，清理旧数据安全副本 " + id + " dir=" + Path.GetFileName(dir));
+                    }
+                    catch { }
+                }
+            }
+            catch { }
         }
 
         public static string RuntimeVersion()

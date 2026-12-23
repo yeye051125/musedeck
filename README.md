@@ -40,10 +40,11 @@ English UI includes card states, action buttons, footer, close confirmation shee
 
 请这样做：
 1. 先读取仓库 README，核对系统、官方 Muse 版本和前置条件。不要假装成功；遇到版本不匹配就停下并告诉我具体错误。
-2. 把仓库克隆或下载到 D:\AI\musedeck-source（这是源码，不要直接装进源码目录）。需要下载工具时也放在 D:\AI。
+2. 选择用户可写的非系统专用目录。源码和下载工具不要直接混进最终安装目录；例如有 D 盘可用 D:\AI\musedeck-source，没有 D 盘则用 %LOCALAPPDATA%\MuseDeck-source。
 3. 在源码目录用 PowerShell 运行 build.ps1；编译成功后运行：
-   install.ps1 -InstallDir "D:\AI\MuseDeck" -SwitcherDir "D:\AI\MuseDeck\switcher"
-4. 程序和账号数据都留在 D 盘。不要添加开机自启动，不要修改或卸载官方 Muse，不要上传或读取我的聊天内容、登录令牌和账号数据目录。
+   install.ps1
+   默认装到 %LOCALAPPDATA%\Programs\MuseDeck；若我明确指定其他目录，只能是该用户目录下的 Programs 子目录或非系统盘上的专用目录，不能是根目录、Windows、Program Files、用户目录本身或非空未归属目录。
+4. 程序和账号数据都留在所选安装目录。不要添加开机自启动，不要修改或卸载官方 Muse，不要上传或读取我的聊天内容、登录令牌和账号数据目录。
 5. 验证安装目录有 MuseWorkbench.exe、runtime\Muse.Root.exe、.portable-data 和 data 数据目录规划；验证桌面和开始菜单出现「MuseDeck」「Muse 账号切换」快捷方式；启动后确认 MuseWorkbench 进程响应、能看到主界面。
 6. 最后告诉我：怎么添加第二个账号、为什么登录必须由我本人在官方页面完成、以及关闭多开框时三个选项分别会发生什么。不要替我输入密码或完成验证码。
 ```
@@ -61,10 +62,10 @@ AI 负责的是**下载、构建、安装、排错和解释**。Muse 账号登�
 
 请按这个流程做：
 1. 先读取 https://github.com/yeye051125/musedeck/releases/latest 和仓库 README，告诉我当前版本、最新版本和这次更新了什么；不要凭印象猜版本。
-2. 找到本机现有安装。优先检查 D:\AI\MuseDeck；如果安装目录里有 .portable-data，账号数据就在该目录的 data 子目录。若发现旧安装在其他位置，先告诉我路径，不要删除或移动我的账号数据。
-3. 把最新 Release 的 MuseDeck zip 下载到 D:\AI\musedeck-update，核对下载完整性和发布页说明。不要从第三方网盘或未知镜像下载。
+2. 找到本机现有安装。新版默认在 %LOCALAPPDATA%\Programs\MuseDeck，旧版可能装在 D:\AI\MuseDeck 或其他专用目录；可通过正在运行的 MuseWorkbench 进程路径或快捷方式目标确认。安装目录里有 .portable-data 时，账号数据在该目录的 data 子目录。不要删除或移动我的账号数据。
+3. 把最新 Release 的 MuseDeck zip 和 SHA256SUMS.txt 下载到用户可写的临时更新目录。用 PowerShell Get-FileHash -Algorithm SHA256 计算 zip 哈希，与 SHA256SUMS.txt 中对应文件名的小写十六进制值逐字符比较；不一致、文件缺失或只有 zip 没有官方校验文件时立即停止，不运行任何下载文件。不要从第三方网盘或未知镜像下载。
 4. 更新前备份现有程序文件。让我先从 MuseDeck 托盘菜单选择「退出全部」，确认 MuseWorkbench 已退出；不要强杀官方 Muse，不要覆盖 data、profiles、backups、workbench.json 或登录令牌。
-5. 只更新程序本体、runtime-payload、文档和必要组件；若发布说明要求运行时随官方 Muse 更新，先核对我的官方 Muse 版本与兼容要求，不确定就停下来告诉我。
+5. 只更新程序本体、runtime-payload、文档和必要组件；不要删除或覆盖 data、profiles、backups、workbench.json、.portable-data。若发布说明要求运行时随官方 Muse 更新，先核对我的官方 Muse 版本与兼容要求，不确定就停下来告诉我。
 6. 启动新版并验证：MuseWorkbench 进程响应、主界面版本正确、账号数量不变、原有官方实例可唤回、日志没有 ERROR。最后汇报更新前后的版本，以及是否需要我重新登录。
 
 不要替我登录账号、输入密码或完成验证码，也不要把我的聊天内容、令牌或 data 目录上传到任何地方。
@@ -84,8 +85,8 @@ AI 负责的是**下载、构建、安装、排错和解释**。Muse 账号登�
 ### 从源码安装（推荐给 AI 或开发者）
 
 ```powershell
-git clone https://github.com/yeye051125/musedeck.git D:\AI\musedeck-source
-cd D:\AI\musedeck-source
+git clone https://github.com/yeye051125/musedeck.git "$env:LOCALAPPDATA\MuseDeck-source"
+cd "$env:LOCALAPPDATA\MuseDeck-source"
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
 ```
@@ -94,18 +95,33 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
 
 | 内容 | 默认位置 |
 | --- | --- |
-| 多开框程序和独立运行时 | `D:\AI\MuseDeck` |
-| 多开框账号数据、日志、备份 | `D:\AI\MuseDeck\data` |
-| 内置的原 Muse 账号切换器 | `D:\AI\MuseDeck\switcher` |
+| 多开框程序和独立运行时 | `%LOCALAPPDATA%\Programs\MuseDeck` |
+| 多开框账号数据、日志、备份 | `%LOCALAPPDATA%\Programs\MuseDeck\data` |
+| 内置的原 Muse 账号切换器 | `%LOCALAPPDATA%\Programs\MuseDeck\switcher` |
 
-想换目录可以显式传参：
+公开版默认装到当前用户自己的 Programs 子目录，不要求 D 盘或管理员权限。想装到非系统盘的专用目录可以显式传参（例如 D 盘）：
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 `
   -InstallDir "D:\Apps\MuseDeck" -SwitcherDir "D:\Apps\MuseDeck\switcher"
 ```
 
-也可以从 [Releases](https://github.com/yeye051125/musedeck/releases/latest) 下载完整压缩包，解压到 D 盘后运行里面的 `install.ps1`。仓库里的 `dist\MuseWorkbench.exe` 是可直接运行的预构建程序。
+也可以从 [Releases](https://github.com/yeye051125/musedeck/releases/latest) 下载完整压缩包。**运行前先按下面步骤核对 SHA-256**，解压到用户可写目录后运行里面的 `install.ps1`。仓库里的 `dist\MuseWorkbench.exe` 是可直接运行的预构建程序；实际文件名仍是 `MuseWorkbench.exe`，MuseDeck 是产品名。
+
+### 下载校验（建议所有陌生人先做）
+
+每个正式 Release 同时上传 `SHA256SUMS.txt`。在 PowerShell 中核对下载的 zip：
+
+```powershell
+$zip = ".\MuseDeck-v2.4.1.zip"                 # 改成实际下载路径
+$sums = ".\SHA256SUMS.txt"                    # 与 zip 放在一起
+$actual = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+$expected = ((Get-Content -LiteralPath $sums | Where-Object { $_ -match [regex]::Escape([IO.Path]::GetFileName($zip)) }) -split '\s+')[0].ToLowerInvariant()
+if (-not $expected -or $actual -ne $expected) { throw "SHA-256 mismatch - do not run this download" }
+"SHA-256 verified: $actual"
+```
+
+目前发布包没有 Authenticode 商业签名，Windows SmartScreen 可能提示未知发布者。哈希校验能确认文件与 GitHub Release 公布内容一致、没有下载损坏或被替换，但不能代替代码签名身份审计。安全披露方式见 [SECURITY.md](SECURITY.md)。
 
 安装完成后，桌面和开始菜单会出现：
 
@@ -191,7 +207,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 `
 
 ### 备份、诊断与兼容检查
 
-- **备份**保存在本机 `data\backups\<账号ID>\backup-时间.zip`，只保留最近 5 份。备份只适合当前 Windows 用户本机恢复：Muse 的登录令牌由 Windows DPAPI 绑定当前用户，不能把备份当跨电脑通用登录。
+- **备份**保存在本机 `data\backups\<账号ID>\backup-时间.zip`，只保留最近 5 份。备份只适合当前 Windows 用户本机恢复：Muse 的登录令牌由 Windows DPAPI 绑定当前用户，不能把备份当跨电脑通用登录。恢复前会把原数据移到 `data.before-restore-时间` 安全副本；恢复成功不再立即删除它，而是等该账号恢复后的官方窗口真正启动就绪才清理。若启动失败，安全副本会保留供排查或回滚。
 - **诊断与状态**显示每个账号的状态、PID、运行秒数、上次退出码、错误、窗口记忆、备份数量和运行时版本；可复制报告或打开日志目录。
 - **官方更新兼容检查**比较独立运行副本与本机 `WindowsApps` 中官方 MSIX 的版本。不一致只提醒，不会偷偷覆盖正在运行的副本。
 - 启动早期异常会记录退出阶段、运行秒数、退出码；启动阶段或运行 12 秒内异常退出会**自动重试一次**，不会无限重启。
@@ -208,6 +224,17 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 `
 - 更新只引导到 GitHub，不修改账号数据、备份、官方 Muse 或当前运行的官方实例。想让 AI 代劳时直接复制上面的「让 AI 帮你更新」提示词。
 
 ![发现新版本时的更新弹窗](docs/update-dialog-preview.png)
+
+### 安装、卸载与进程安全（v2.4.1）
+
+- **安装目录护栏**：公开默认改为 `%LOCALAPPDATA%\Programs\MuseDeck`。`install.ps1` 只接受当前用户 `LocalAppData\Programs` 下的专用子目录，或非系统盘上的专用目录；拒绝盘符根目录、Windows、Program Files、ProgramData、用户目录本身、网络路径、符号链接／联接点，以及非空但无 MuseDeck 归属标记的目录。
+- **路径绑定标记**：`.portable-data` 现在记录产品标记和规范化的安装路径。旧版内容为 `portable` 的安装仍可升级，安装时会重写为新标记。
+- **非破坏性复制**：复制官方运行时不使用会删除目标多余文件的 `/MIR`，改为 `/E` 写入已经验证过的私有 `runtime` 子目录。
+- **卸载确认**：默认卸载仍只移除程序本体、保留账号数据。只有显式 `-RemoveWorkbenchData` 才递归删除；执行前验证归属标记、拒绝联接点、列出完整路径、文件数与大小，并要求手动输入大写 `REMOVE`。自动化场景必须额外显式传 `-Yes`。
+- **进程身份校验**：运行记录新增进程启动时间。接管、清理遗留实例或终止之前，同时核对进程名、可执行文件必须位于 MuseDeck 私有 `runtime` 目录、以及启动时间与记录一致，避免 PID 复用误杀。
+- **先礼后兵**：停止账号先发送正常关闭请求并等待最多 1.5 秒。官方 Muse 常把关闭转为隐藏到托盘而不会退出；日志会如实记录，然后才对本程序验证过的自有进程执行有界强制回收。强杀仍可能丢失官方尚未落盘的状态，所以重要操作前请先备份并尽量手动正常退出。
+- **第二实例**：再次双击 MuseDeck 不再静默退出，而是通过本机命名事件唤回已有窗口（包括最小化的窗口）。
+- **自动化与披露**：GitHub Actions 在 Windows 上构建并运行测试；安全问题和破坏性数据问题请走私密披露，见 [SECURITY.md](SECURITY.md)，版本变化见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 动效
 
@@ -283,11 +310,18 @@ musedeck/
 │  ├─ Dialogs.cs            # 圆角编辑／说明／诊断弹窗与过渡
 │  ├─ Maintenance.cs        # 配置备份恢复、版本检查
 │  ├─ UpdateService.cs      # GitHub Releases 自检更新、版本比较
+│  ├─ ProcessPolicy.cs      # 进程启动时间与私有运行时路径策略
+│  ├─ AssemblyInfo.cs       # 测试程序集友元声明
 │  ├─ Motion.cs             # 阻尼弹簧与缓动函数
-│  └─ Program.cs            # 单实例入口
+│  └─ Program.cs            # 单实例入口、第二实例唤回信号
+├─ scripts/InstallSafety.ps1# 安装/卸载路径护栏与归属标记
+├─ tests/                   # C# 策略测试与 PowerShell 路径安全测试
+├─ .github/workflows/       # Windows CI 构建测试、标签发布流程
+├─ SECURITY.md              # 私密漏洞披露、信任边界与已知限制
+├─ CHANGELOG.md             # 版本变更记录
 ├─ build.ps1                # 用系统自带 csc 构建
-├─ install.ps1              # 安装到 D:\AI，保留现有运行时，内置原切换器
-├─ uninstall.ps1            # 默认只移除程序，显式才删数据
+├─ install.ps1              # 默认装到用户 Programs，带路径护栏，保留现有运行时
+├─ uninstall.ps1            # 默认只移除程序；递归删除需归属校验和确认
 ├─ dist/MuseWorkbench.exe   # 预构建程序
 ├─ runtime-payload/         # 版本锁定的运行兼容补丁（见第三方说明）
 ├─ assets/                  # 图标、Logo、Windows App Runtime 安装包
@@ -304,7 +338,13 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
 ```
 
-`install.ps1` 的可选参数：`-InstallDir`、`-SwitcherDir`、`-SkipSwitcher`、`-RefreshRuntime`。默认安装到 D 盘，使用 `.portable-data` 标记把账号状态、配置、日志、备份放到 `<InstallDir>\data`。
+`install.ps1` 的可选参数：`-InstallDir`、`-SwitcherDir`、`-SkipSwitcher`、`-RefreshRuntime`。默认安装到 `%LOCALAPPDATA%\Programs\MuseDeck`，使用路径绑定的 `.portable-data` 标记把账号状态、配置、日志、备份放到 `<InstallDir>\data`。源码构建与测试可运行：
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tests\run-tests.ps1
+```
+
+测试覆盖版本解析与比较、跳过／稍后提醒规则、进程启动时间匹配、私有运行时路径防穿越，以及安装路径拒绝规则、归属标记和未归属目录保护。
 
 ### 卸载
 
@@ -312,11 +352,14 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
 # 默认只移除多开框程序，保留账号数据、运行时和切换器
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\uninstall.ps1
 
-# 连同独立运行时、所有账号副本和备份一起移除
+# 连同独立运行时、所有账号副本和备份一起移除；会打印路径和大小并要求输入 REMOVE
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\uninstall.ps1 -RemoveWorkbenchData
+
+# 自动化明确确认，跳过交互输入（仍会执行路径和归属校验）
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\uninstall.ps1 -RemoveWorkbenchData -Yes
 ```
 
-卸载不会卸载官方 Muse，也不会修改原切换器保存的快照。内置切换器在 `D:\AI\MuseDeck\switcher`，可单独保留或移除。
+卸载只处理带有效 MuseDeck 归属标记的目录，不会卸载官方 Muse，也不会修改原切换器保存的快照。内置切换器默认在 `<InstallDir>\switcher`，可单独保留或移除。
 
 ## 已实测
 
@@ -327,6 +370,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\uninstall.ps1 -RemoveW
 - 早期异常记录退出阶段、运行秒数和退出码，并限制每个手动启动周期只自动重试一次。
 - 官方 Muse 隐藏到托盘后的唤回：修复直接 `ShowWindow` 导致带浅色系统标题栏的空白壳问题；改为向该实例自己的 `H.NotifyIcon` 回调窗口发送标准托盘左键事件，实测约 30ms 触发恢复、窗口顶部保持正常深色界面，PID 不变且日志无错误。
 - 自检更新：实测启动后台检查成功写入检查时间；旧版本自动发现 GitHub 最新正式版并弹出三选项弹窗；「稍后提醒」保存 24 小时暂缓，「跳过此版本」保存后自动检查不再弹窗；手动检查不受跳过影响；已是最新版提示正常，日志无错误。
+- 工程加固：32 项 C# 策略断言与 19 项 PowerShell 路径安全断言全部通过；安装/卸载脚本对未归属仓库目录和 Windows 目录的破坏性调用均被拒绝且文件保持不变；第二实例启动后新进程退出、已有最小化窗口恢复前台；运行记录已包含实际进程启动时间。
 - 最终运行日志 `[ERROR]` 为 0。
 
 ## 给项目点个 Star ⭐

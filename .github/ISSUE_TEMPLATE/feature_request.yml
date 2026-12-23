@@ -1,0 +1,25 @@
+name: Feature request
+description: Suggest an improvement focused on multi-account window management
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem are you trying to solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+  - type: markdown
+    attributes:
+      value: |
+        MuseDeck intentionally manages separate native official windows. Requests to embed or mirror chat content are outside the current product direction.

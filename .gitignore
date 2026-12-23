@@ -10,6 +10,7 @@ backups/
 .vs/
 .idea/
 __pycache__/
+tests/bin/
 
 # Keep the intentional prebuilt launcher and switcher deliverables:
 !dist/MuseWorkbench.exe

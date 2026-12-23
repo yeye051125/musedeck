@@ -1,11 +1,15 @@
 param(
-    [string]$InstallDir = 'D:\AI\MuseDeck',
-    [string]$SwitcherDir = 'D:\AI\MuseDeck\switcher',
+    [string]$InstallDir = (Join-Path $env:LOCALAPPDATA 'Programs\MuseDeck'),
+    [string]$SwitcherDir = '',
     [switch]$RefreshRuntime,
     [switch]$SkipSwitcher
 )
 $ErrorActionPreference = 'Stop'
 $project = Split-Path -Parent $MyInvocation.MyCommand.Path
+. (Join-Path $project 'scripts\InstallSafety.ps1')
+$installDir = Assert-MuseDeckInstallTarget $InstallDir
+if ([string]::IsNullOrWhiteSpace($SwitcherDir)) { $SwitcherDir = Join-Path $installDir 'switcher' }
+$switcherDirFull = Assert-MuseDeckSafeInstallPath $SwitcherDir
 $built = Join-Path $project 'dist\MuseWorkbench.exe'
 if (-not (Test-Path -LiteralPath $built)) {
     throw 'dist\MuseWorkbench.exe was not found. Run build.ps1 first.'
@@ -13,15 +17,13 @@ if (-not (Test-Path -LiteralPath $built)) {
 if (Get-Process -Name 'MuseWorkbench' -ErrorAction SilentlyContinue) {
     throw 'Close MuseDeck before installing or updating.'
 }
-$installDir = [IO.Path]::GetFullPath($InstallDir)
 $runtimeDir = Join-Path $installDir 'runtime'
 $target = Join-Path $installDir 'MuseWorkbench.exe'
 New-Item -ItemType Directory -Force -Path $installDir | Out-Null
-Copy-Item -LiteralPath $built -Destination $target -Force
-
 # Public installs are self-contained on the chosen drive. State, profiles, logs and
 # backups live under <InstallDir>\data instead of the Windows user profile.
-Set-Content -LiteralPath (Join-Path $installDir '.portable-data') -Value 'portable' -Encoding ASCII
+Write-MuseDeckMarker $installDir
+Copy-Item -LiteralPath $built -Destination $target -Force
 
 if ($RefreshRuntime -or -not (Test-Path -LiteralPath (Join-Path $runtimeDir 'Muse.Root.exe'))) {
     $supportedVersion = '6.36.100.0'
@@ -34,7 +36,11 @@ if ($RefreshRuntime -or -not (Test-Path -LiteralPath (Join-Path $runtimeDir 'Mus
     if (-not (Test-Path -LiteralPath $payload)) { throw 'Missing runtime-payload\Muse.Root.dll.' }
     Write-Host 'Copying the installed official Muse runtime into the isolated directory...'
     New-Item -ItemType Directory -Force -Path $runtimeDir | Out-Null
-    robocopy $muse.InstallLocation $runtimeDir /MIR /COPY:DAT /DCOPY:DAT /XJ /R:2 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null
+    $runtimeItem = Get-Item -LiteralPath $runtimeDir -Force
+    if (($runtimeItem.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { throw "Refusing a junction or symbolic link runtime directory: $runtimeDir" }
+    # /E copies without deleting anything in the destination. The directory was
+    # already validated as a dedicated child of an owned MuseDeck installation.
+    robocopy $muse.InstallLocation $runtimeDir /E /COPY:DAT /DCOPY:DAT /XJ /R:2 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null
     if ($LASTEXITCODE -ge 8) { throw "Could not copy the official runtime (robocopy $LASTEXITCODE)." }
     Copy-Item -LiteralPath $payload -Destination (Join-Path $runtimeDir 'Muse.Root.dll') -Force
     $ddlm = Get-AppxPackage | Where-Object { $_.Name -like 'Microsoft.WinAppRuntime.DDLM.2.7.2*' -and $_.Architecture -eq 'X64' }
@@ -47,7 +53,6 @@ if ($RefreshRuntime -or -not (Test-Path -LiteralPath (Join-Path $runtimeDir 'Mus
 # fresh computers so one installer is enough; keep an already installed copy intact.
 if (-not $SkipSwitcher) {
     $switcherSource = Join-Path $project 'switcher\dist\MuseAccountSwitcher.exe'
-    $switcherDirFull = [IO.Path]::GetFullPath($SwitcherDir)
     $switcherTarget = Join-Path $switcherDirFull 'MuseAccountSwitcher.exe'
     if ((Test-Path -LiteralPath $switcherSource) -and -not (Test-Path -LiteralPath $switcherTarget)) {
         New-Item -ItemType Directory -Force -Path $switcherDirFull | Out-Null

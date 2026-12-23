@@ -1652,10 +1652,7 @@ namespace MuseLaunchpad
 
         bool IsUpdateSuppressed(string version)
         {
-            if (string.IsNullOrEmpty(version)) return false;
-            if (string.Equals(state.SkippedUpdateVersion, version, StringComparison.OrdinalIgnoreCase)) return true;
-            return state.UpdateSnoozeUntilUtc.HasValue && state.UpdateSnoozeUntilUtc.Value > DateTime.UtcNow
-                && string.Equals(state.SnoozeUpdateVersion, version, StringComparison.OrdinalIgnoreCase);
+            return UpdatePolicy.IsSuppressed(version, state.SkippedUpdateVersion, state.SnoozeUpdateVersion, state.UpdateSnoozeUntilUtc, DateTime.UtcNow);
         }
 
         async Task AutoCheckUpdatesAsync()
@@ -1714,7 +1711,7 @@ namespace MuseLaunchpad
             using (var d = new UpdateDialog(result.Release)) { d.ShowDialog(this); choice = d.Choice; }
             if (choice == UpdateChoice.OpenGitHub)
             {
-                state.SnoozeUpdateVersion = result.Release.Version; state.UpdateSnoozeUntilUtc = DateTime.UtcNow.AddHours(24); SaveState();
+                state.SnoozeUpdateVersion = result.Release.Version; state.UpdateSnoozeUntilUtc = UpdatePolicy.SnoozeUntil(DateTime.UtcNow); SaveState();
                 try
                 {
                     Process.Start(new ProcessStartInfo(result.Release.HtmlUrl) { UseShellExecute = true });
@@ -1724,7 +1721,7 @@ namespace MuseLaunchpad
             }
             else if (choice == UpdateChoice.Later)
             {
-                state.SnoozeUpdateVersion = result.Release.Version; state.UpdateSnoozeUntilUtc = DateTime.UtcNow.AddHours(24); SaveState();
+                state.SnoozeUpdateVersion = result.Release.Version; state.UpdateSnoozeUntilUtc = UpdatePolicy.SnoozeUntil(DateTime.UtcNow); SaveState();
                 ShowNotice(Loc.T("已选择稍后提醒：24 小时内不再自动提示 v" + result.Release.Version, "Remind me later: v" + result.Release.Version + " will not be auto-prompted for 24 hours."));
             }
             else if (choice == UpdateChoice.Skip)
@@ -2020,6 +2017,13 @@ namespace MuseLaunchpad
         // ------------------------------------------------------------------
         // Tray and exit choices
         // ------------------------------------------------------------------
+        public void ActivateFromSecondInstance()
+        {
+            RestoreFromTray();
+            AppPaths.Log("INFO", "检测到第二实例启动，已唤回现有 MuseDeck 窗口");
+            ShowNotice(Loc.T("MuseDeck 已在运行，已唤回现有窗口", "MuseDeck is already running. Brought the existing window back."));
+        }
+
         void RestoreFromTray()
         {
             if (!Visible)
