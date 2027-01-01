@@ -76,8 +76,14 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $tag = if ('${{ github.event_name }}' -eq 'workflow_dispatch') { '${{ inputs.tag }}' } else { '${{ github.ref_name }}' }
           $zip = "MuseDeck-$tag.zip"
+          # PS 5.1 + ErrorActionPreference Stop turns redirected native
+          # stderr into a terminating error; gh writes to stderr when the
+          # release does not exist yet, which is the expected path here.
+          $ErrorActionPreference = 'Continue'
           gh release view $tag --json isDraft --jq .isDraft 2>$null | Out-Null
-          if ($LASTEXITCODE -eq 0) {
+          $viewExit = $LASTEXITCODE
+          $ErrorActionPreference = 'Stop'
+          if ($viewExit -eq 0) {
             throw "Release $tag already exists; refusing to silently replace published assets. Bump the version instead."
           }
           gh release create $tag $zip SHA256SUMS.txt --verify-tag --title "MuseDeck $tag" --generate-notes
