@@ -79,7 +79,8 @@ try {
 }
 
 # Uninstall must confirm REMOVE before deleting shortcuts (static regression).
-$uninstallText = Get-Content -Raw -LiteralPath (Join-Path $project 'uninstall.ps1')
+# Normalize line endings: CI checkout (core.autocrlf) yields CRLF while a local copy may be LF.
+$uninstallText = (Get-Content -Raw -LiteralPath (Join-Path $project 'uninstall.ps1')) -replace "`r`n", "`n"
 $confirmAt = $uninstallText.IndexOf("Type REMOVE")
 $shortcutAt = $uninstallText.LastIndexOf("Remove-MuseDeckShortcuts`nRemove-Item")
 Check 'REMOVE confirmation precedes shortcut deletion' ($confirmAt -ge 0 -and $shortcutAt -gt $confirmAt)
