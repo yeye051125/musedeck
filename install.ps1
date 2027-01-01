@@ -9,21 +9,37 @@ $project = Split-Path -Parent $MyInvocation.MyCommand.Path
 . (Join-Path $project 'scripts\InstallSafety.ps1')
 $installDir = Assert-MuseDeckInstallTarget $InstallDir
 if ([string]::IsNullOrWhiteSpace($SwitcherDir)) { $SwitcherDir = Join-Path $installDir 'switcher' }
-$switcherDirFull = Assert-MuseDeckSafeInstallPath $SwitcherDir
-$built = Join-Path $project 'dist\MuseWorkbench.exe'
+$switcherDirFull = Assert-MuseDeckSwitcherTarget $SwitcherDir $installDir
+$built = Join-Path $project 'dist\MuseDeck.exe'
 if (-not (Test-Path -LiteralPath $built)) {
-    throw 'dist\MuseWorkbench.exe was not found. Run build.ps1 first.'
+    throw 'dist\MuseDeck.exe was not found. Run build.ps1 first.'
 }
-if (Get-Process -Name 'MuseWorkbench' -ErrorAction SilentlyContinue) {
-    throw 'Close MuseDeck before installing or updating.'
+# Only a launcher running from THIS install directory blocks the update
+# (its exe would be locked). A MuseDeck running from elsewhere is untouched.
+$runningHere = Get-Process -Name 'MuseDeck','MuseWorkbench' -ErrorAction SilentlyContinue |
+    Where-Object { try { $_.Path -and (Test-MuseDeckPathWithin $_.Path $installDir) } catch { $false } }
+if ($runningHere) {
+    throw 'Close the MuseDeck running from this install directory before updating it. Closing the launcher only hides it to the tray by default; use Exit all accounts only if you also want to stop the managed Muse instances.'
 }
 $runtimeDir = Join-Path $installDir 'runtime'
-$target = Join-Path $installDir 'MuseWorkbench.exe'
+$target = Join-Path $installDir 'MuseDeck.exe'
 New-Item -ItemType Directory -Force -Path $installDir | Out-Null
 # Public installs are self-contained on the chosen drive. State, profiles, logs and
 # backups live under <InstallDir>\data instead of the Windows user profile.
 Write-MuseDeckMarker $installDir
+foreach ($child in @('runtime','docs','data','switcher')) {
+    Assert-MuseDeckNoReparseChild (Join-Path $installDir $child) | Out-Null
+}
+Assert-MuseDeckNoReparseChild $target | Out-Null
 Copy-Item -LiteralPath $built -Destination $target -Force
+# Upgrade migration: drop the pre-2.4.2 binary name from an owned install
+# directory. Account data under data\ is untouched.
+$legacyTarget = Join-Path $installDir 'MuseWorkbench.exe'
+if (Test-Path -LiteralPath $legacyTarget) {
+    Assert-MuseDeckNoReparseChild $legacyTarget | Out-Null
+    Remove-Item -LiteralPath $legacyTarget -Force
+    Write-Host "Removed legacy launcher: $legacyTarget"
+}
 
 if ($RefreshRuntime -or -not (Test-Path -LiteralPath (Join-Path $runtimeDir 'Muse.Root.exe'))) {
     $supportedVersion = '6.36.100.0'
@@ -56,12 +72,21 @@ if (-not $SkipSwitcher) {
     $switcherTarget = Join-Path $switcherDirFull 'MuseAccountSwitcher.exe'
     if ((Test-Path -LiteralPath $switcherSource) -and -not (Test-Path -LiteralPath $switcherTarget)) {
         New-Item -ItemType Directory -Force -Path $switcherDirFull | Out-Null
+        Assert-MuseDeckNoReparseChild $switcherTarget | Out-Null
         Copy-Item -LiteralPath $switcherSource -Destination $switcherTarget -Force
+        Write-MuseDeckSwitcherMarker $switcherDirFull
         $shellForSwitcher = New-Object -ComObject WScript.Shell
         $swDesktop = $shellForSwitcher.SpecialFolders.Item('Desktop')
         $swPrograms = [Environment]::GetFolderPath('Programs')
         $swName = 'Muse ' + [char]0x8D26 + [char]0x53F7 + [char]0x5207 + [char]0x6362
         foreach ($path in @((Join-Path $swDesktop 'Muse.lnk'), (Join-Path $swPrograms ($swName + '.lnk')))) {
+            if (Test-Path -LiteralPath $path) {
+                $existingTarget = $shellForSwitcher.CreateShortcut($path).TargetPath
+                if ($existingTarget -and -not [string]::Equals([IO.Path]::GetFullPath($existingTarget), $switcherTarget, [StringComparison]::OrdinalIgnoreCase)) {
+                    Write-Warning "Keeping existing shortcut that points elsewhere: $path -> $existingTarget"
+                    continue
+                }
+            }
             $shortcut = $shellForSwitcher.CreateShortcut($path)
             $shortcut.TargetPath = $switcherTarget
             $shortcut.WorkingDirectory = $switcherDirFull
@@ -91,6 +116,15 @@ $desktop = $shell.SpecialFolders.Item('Desktop')
 $programs = [Environment]::GetFolderPath('Programs')
 $name = 'MuseDeck'
 foreach ($path in @((Join-Path $desktop ($name + '.lnk')), (Join-Path $programs ($name + '.lnk')))) {
+    if (Test-Path -LiteralPath $path) {
+        $existingTarget = $shell.CreateShortcut($path).TargetPath
+        $legacyTargetPath = Join-Path $installDir 'MuseWorkbench.exe'
+        $isOurs = $existingTarget -and (([string]::Equals([IO.Path]::GetFullPath($existingTarget), $target, [StringComparison]::OrdinalIgnoreCase)) -or ([string]::Equals([IO.Path]::GetFullPath($existingTarget), $legacyTargetPath, [StringComparison]::OrdinalIgnoreCase)))
+        if ($existingTarget -and -not $isOurs) {
+            Write-Warning "Keeping existing shortcut that points elsewhere: $path -> $existingTarget"
+            continue
+        }
+    }
     $shortcut = $shell.CreateShortcut($path)
     $shortcut.TargetPath = $target
     $shortcut.WorkingDirectory = $installDir

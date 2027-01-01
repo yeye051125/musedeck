@@ -1,5 +1,66 @@
 # Changelog
 
+## v2.4.2 — 2027-01-01 — Close-safety, guardrail residuals, naming
+
+### Close behavior (the important one)
+
+- Closing MuseDeck no longer stops the Muse instances it manages by
+  default. With accounts online, the close sheet defaults to minimizing to
+  the tray (Enter key included); instances keep running and are re-adopted
+  on next launch. "Exit all accounts" now requires a second explicit
+  confirmation (Cancel is the default button) from both the close sheet and
+  the tray menu, and a plain launcher exit never calls StopAll.
+- Termination is fail-closed: legacy run records without a process start
+  time no longer authorize adoption or forced termination (PID-reuse
+  safety), and the startup-timeout, crashed-entry and orphan-cleanup paths
+  now try a graceful close before any forced tree kill, always verifying
+  process name, owned runtime path and start time first.
+
+### Guardrails
+
+- Installer refuses to write through junctions/symlinks placed inside the
+  install directory (`runtime\`, `docs\`, `data\`, `switcher\`, the exe).
+- `SwitcherDir` gets ownership discipline: new/empty, an existing switcher,
+  a MuseDeck switcher marker, or inside the owned install dir; unrelated
+  non-empty folders are refused. Existing shortcuts that point elsewhere
+  are kept, not overwritten.
+- Uninstaller runs ownership, reparse-point and `REMOVE` confirmation
+  before deleting anything, including shortcuts; cancelling leaves the
+  installation untouched. Legacy `portable` markers (no path binding) no
+  longer authorize recursive deletion — run `install.ps1` once to upgrade
+  the marker in place.
+- Install/uninstall only block on a launcher running from that same
+  install directory, not on any MuseDeck process on the machine.
+
+### Naming, engineering, tests
+
+- The launcher binary is now `MuseDeck.exe` (was `MuseWorkbench.exe`);
+  installer removes the legacy binary from an owned install dir and
+  shortcuts are migrated. Account data is untouched.
+- Added `MuseDeck.csproj` for IDE use; `build.ps1` (system csc) remains
+  the canonical build. Assembly/manifest versions now match the release.
+- CI/release workflow definitions build, run the policy/path tests and a
+  fake-process isolation test, verify the tag matches the app version,
+  package `MuseDeck-<tag>.zip` and publish `SHA256SUMS.txt` (zip + exe).
+  They take effect once pushed to GitHub; this release does not claim
+  Actions runs that have not happened yet. `ci-templates/` mirrors them
+  for pushes without workflow scope.
+- Test isolation mode (off by default): `MUSEDECK_TEST_INSTANCE=<id>`
+  separates the single-instance identity, `MUSEDECK_DATA_ROOT` /
+  `MUSEDECK_HOME` isolate data, `MUSEDECK_DRY_RUN_TERMINATION=1` makes
+  termination log-only. See `tests/run-fake-process-test.ps1`.
+
+### Still not done
+
+- Authenticode signing is still not configured (no certificate); verify
+  the published SHA-256 before running. SmartScreen may warn.
+- `runtime-payload/Muse.Root.dll` remains a version-pinned modified
+  official component targeting Muse 6.36.100.0 only. If official Muse
+  updates past that, do not refresh the runtime until compatibility is
+  re-verified; the installer refuses mismatched versions.
+- `LauncherForm.cs` remains large; splitting waits for broader regression
+  coverage.
+
 ## v2.4.1 — 2026-12-23 — Security and release hardening
 
 ### Data safety

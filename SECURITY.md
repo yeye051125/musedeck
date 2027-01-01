@@ -44,11 +44,13 @@ Out of scope for this repository:
 - Administrator rights are not required for the default per-user installation. Do not install into or recursively delete system directories, user-profile roots, junctions, or unowned folders; the scripts intentionally refuse these.
 - Backups and pre-restore safety copies contain profile state and rely on Windows DPAPI for token protection. They are local-user-only and must not be shared or treated as portable credentials.
 
-## Hardening in v2.4.1
+## Hardening in v2.4.2 (includes v2.4.1)
 
 - Installer accepts only a per-user `LocalAppData\Programs\<name>` child or a dedicated folder on a non-system drive; refuses protected, system, network, junction, and non-empty unowned directories.
 - Portable marker is path-bound. Uninstaller verifies ownership before touching files, rejects reparse points, shows path/size, and requires typing `REMOVE` unless `-Yes` is explicitly passed.
 - Runtime copy no longer uses destructive `/MIR`; it uses `/E` into the validated private runtime directory.
 - Process termination validates both the private runtime executable path and recorded process start time. Graceful close is attempted before forced tree termination.
 - Pre-restore safety copy is retained until the restored account's official window starts successfully.
-- CI workflow definitions build and run policy/path tests on Windows; the same definitions are mirrored in `ci-templates/` and become active after they are present in `.github/workflows/` on the default branch. Releases publish `SHA256SUMS.txt`.
+- CI workflow definitions build and run policy/path and fake-process tests on Windows once pushed to the default branch on GitHub (mirrored in `ci-templates/` for pushes without workflow scope); do not assume Actions has run for a release until its checks are visible on GitHub. Releases publish `SHA256SUMS.txt` covering the zip and `dist/MuseDeck.exe`.
+
+- Closing the launcher never stops managed Muse instances by default; stopping all accounts requires an explicit second confirmation. Legacy run records without a process start time fail closed (no adoption, no forced termination), and legacy `portable` install markers no longer authorize recursive deletion.

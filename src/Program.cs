@@ -6,8 +6,19 @@ namespace MuseLaunchpad
 {
     internal static class Program
     {
-        const string MutexName = "Local\\MuseLaunchpad.SingleInstance.v1";
-        const string ActivateEventName = "Local\\MuseLaunchpad.ActivateExisting.v1";
+        // Test isolation: MUSEDECK_TEST_INSTANCE=<id> gives a separate
+        // single-instance identity so an isolated test copy never wakes or
+        // adopts the real running MuseDeck. Unset in normal use.
+        static string InstanceSuffix()
+        {
+            string id = Environment.GetEnvironmentVariable("MUSEDECK_TEST_INSTANCE");
+            if (string.IsNullOrWhiteSpace(id)) return "";
+            var sb = new System.Text.StringBuilder();
+            foreach (char c in id.Trim()) if (char.IsLetterOrDigit(c) || c == '-' || c == '_') sb.Append(c);
+            return sb.Length == 0 ? "" : "." + sb.ToString();
+        }
+        static string MutexName { get { return "Local\\MuseDeck.SingleInstance.v1" + InstanceSuffix(); } }
+        static string ActivateEventName { get { return "Local\\MuseDeck.ActivateExisting.v1" + InstanceSuffix(); } }
 
         static void SignalExisting()
         {

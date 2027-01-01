@@ -39,7 +39,9 @@ try {
     Check 'marker bound to another path rejected' (-not (Get-MuseDeckMarkerInfo $testDir).Owned)
     [IO.File]::WriteAllText((Join-Path $testDir '.portable-data'), 'portable')
     $legacy = Get-MuseDeckMarkerInfo $testDir
-    Check 'legacy MuseDeck marker accepted' ($legacy.Owned -and $legacy.Legacy)
+    Check 'legacy marker without path binding not owned' (-not $legacy.Owned -and $legacy.Legacy)
+    Throws 'uninstall refuses legacy marker' { Assert-MuseDeckOwnedDirectory $testDir }
+    Check 'install may upgrade legacy marker in place' ([string]::Equals((Assert-MuseDeckInstallTarget $testDir), $testDir, [StringComparison]::OrdinalIgnoreCase))
     [IO.File]::WriteAllText((Join-Path $testDir '.portable-data'), 'something else')
     Check 'invalid marker rejected' (-not (Get-MuseDeckMarkerInfo $testDir).Owned)
     $stats = Get-MuseDeckDirectoryStats $testDir
@@ -47,5 +49,41 @@ try {
 } finally {
     if (Test-Path -LiteralPath $testDir) { Remove-Item -LiteralPath $testDir -Recurse -Force }
 }
+# Junction child write-through guard (isolated temp dirs only).
+$junctionBase = Join-Path $programs ('MuseDeck-JunctionTest-' + [guid]::NewGuid().ToString('N'))
+$junctionTarget = Join-Path $programs ('MuseDeck-JunctionTarget-' + [guid]::NewGuid().ToString('N'))
+try {
+    New-Item -ItemType Directory -Path $junctionBase, $junctionTarget -Force | Out-Null
+    New-Item -ItemType Junction -Path (Join-Path $junctionBase 'runtime') -Target $junctionTarget | Out-Null
+    Throws 'junction child refused' { Assert-MuseDeckNoReparseChild (Join-Path $junctionBase 'runtime') }
+    Check 'plain child accepted' ((Assert-MuseDeckNoReparseChild $junctionTarget) -eq $junctionTarget)
+} finally {
+    $link = Join-Path $junctionBase 'runtime'
+    if (Test-Path -LiteralPath $link) { [IO.Directory]::Delete($link, $false) }
+    if (Test-Path -LiteralPath $junctionBase) { Remove-Item -LiteralPath $junctionBase -Recurse -Force }
+    if (Test-Path -LiteralPath $junctionTarget) { Remove-Item -LiteralPath $junctionTarget -Recurse -Force }
+}
+
+# Switcher directory ownership.
+$switcherDir = Join-Path $programs ('MuseDeck-SwitcherTest-' + [guid]::NewGuid().ToString('N'))
+try {
+    Check 'new switcher dir accepted' ((Assert-MuseDeckSwitcherTarget $switcherDir '') -eq $switcherDir)
+    New-Item -ItemType Directory -Path $switcherDir -Force | Out-Null
+    Set-Content -LiteralPath (Join-Path $switcherDir 'unrelated.txt') -Value 'user data'
+    Throws 'non-empty unowned switcher dir refused' { Assert-MuseDeckSwitcherTarget $switcherDir '' }
+    Set-Content -LiteralPath (Join-Path $switcherDir 'MuseAccountSwitcher.exe') -Value 'fake'
+    Check 'existing switcher dir accepted' ((Assert-MuseDeckSwitcherTarget $switcherDir '') -eq $switcherDir)
+    Check 'switcher inside owned install accepted' ((Assert-MuseDeckSwitcherTarget (Join-Path $testDir 'switcher') $testDir) -ne '')
+} finally {
+    if (Test-Path -LiteralPath $switcherDir) { Remove-Item -LiteralPath $switcherDir -Recurse -Force }
+}
+
+# Uninstall must confirm REMOVE before deleting shortcuts (static regression).
+$uninstallText = Get-Content -Raw -LiteralPath (Join-Path $project 'uninstall.ps1')
+$confirmAt = $uninstallText.IndexOf("Type REMOVE")
+$shortcutAt = $uninstallText.LastIndexOf("Remove-MuseDeckShortcuts`nRemove-Item")
+Check 'REMOVE confirmation precedes shortcut deletion' ($confirmAt -ge 0 -and $shortcutAt -gt $confirmAt)
+Check 'uninstall targets MuseDeck.exe' ($uninstallText.Contains("MuseDeck.exe"))
+
 if ($script:failed -gt 0) { throw "$($script:failed) path safety test(s) failed" }
 Write-Host 'Path safety: all tests passed.'

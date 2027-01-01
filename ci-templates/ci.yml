@@ -24,9 +24,16 @@ jobs:
           & .\tests\run-tests.ps1
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      - name: Fake-process isolation test (no real Muse process)
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & .\tests\run-fake-process-test.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: Upload built launcher
         uses: actions/upload-artifact@v4
         with:
           name: MuseDeck-ci-${{ github.sha }}
-          path: dist/MuseWorkbench.exe
+          path: dist/MuseDeck.exe
           if-no-files-found: error

@@ -80,22 +80,24 @@ namespace MuseLaunchpad
 
         static string ResolveInstallRoot()
         {
-            string env = Environment.GetEnvironmentVariable("MUSE_WORKBENCH_HOME");
+            string env = Environment.GetEnvironmentVariable("MUSEDECK_HOME");
+            if (string.IsNullOrWhiteSpace(env)) env = Environment.GetEnvironmentVariable("MUSE_WORKBENCH_HOME");
             if (!string.IsNullOrWhiteSpace(env)) return Path.GetFullPath(env);
             string exeDir = AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\');
             // Installed portable layout: the runtime sits beside the launcher.
             if (File.Exists(Path.Combine(exeDir, "runtime", "Muse.Root.exe"))) return exeDir;
-            return Path.Combine(LocalData, @"Programs\MuseWorkbench");
+            return Path.Combine(LocalData, @"Programs\MuseDeck");
         }
 
         static string ResolveLocalRoot()
         {
-            string env = Environment.GetEnvironmentVariable("MUSE_WORKBENCH_DATA_ROOT");
+            string env = Environment.GetEnvironmentVariable("MUSEDECK_DATA_ROOT");
+            if (string.IsNullOrWhiteSpace(env)) env = Environment.GetEnvironmentVariable("MUSE_WORKBENCH_DATA_ROOT");
             if (!string.IsNullOrWhiteSpace(env)) return Path.GetFullPath(env);
             // Public installs keep account data on the chosen install drive.
             // Existing LocalAppData installs have no marker and keep their original data root.
             if (File.Exists(Path.Combine(InstallRootValue, ".portable-data"))) return Path.Combine(InstallRootValue, "data");
-            return Path.Combine(LocalData, "MuseWorkbench");
+            return Path.Combine(LocalData, "MuseDeck");
         }
 
         static string ResolveOldExe()

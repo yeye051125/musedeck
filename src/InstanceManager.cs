@@ -211,7 +211,7 @@ namespace MuseLaunchpad
                 if (existing != null)
                 {
                     // A crashed entry may still own a process; clean it before a fresh cold start.
-                    try { if (existing.Process != null && !existing.Process.HasExited) ForceStopOwned(existing.Process, 0); } catch { }
+                    try { if (existing.Process != null && !existing.Process.HasExited) StopOwnedEntry(existing, 1500); } catch { }
                     entries.Remove(account.Id);
                 }
                 if (!File.Exists(AppPaths.RuntimeExe))
@@ -299,7 +299,7 @@ namespace MuseLaunchpad
                         else if ((DateTime.UtcNow - entry.StartedUtc).TotalSeconds > 35)
                         {
                             int pid = 0; try { pid = entry.Process.Id; } catch { }
-                            if (pid != 0) ForceStopOwned(entry.Process, 0);
+                            if (pid != 0) StopOwnedEntry(entry, 1500);
                             entry.ExitedUtc = DateTime.UtcNow;
                             entry.Status = InstanceStatus.Crashed;
                             entry.LastError = "等待官方窗口超时（35 秒），点击重试。";
@@ -384,7 +384,7 @@ namespace MuseLaunchpad
             {
                 foreach (var e in entries.Values)
                 {
-                    if (e.Process != null) { try { if (!e.Process.HasExited) ForceStopOwned(e.Process, 0); } catch { } }
+                    if (e.Process != null) { try { if (!e.Process.HasExited) StopOwnedEntry(e, 1500); } catch { } }
                 }
                 entries.Clear();
                 SaveRecordLocked();
@@ -612,6 +612,11 @@ namespace MuseLaunchpad
                 return false;
             }
             int pid = p.Id;
+            if (Environment.GetEnvironmentVariable("MUSEDECK_DRY_RUN_TERMINATION") == "1")
+            {
+                AppPaths.Log("INFO", "[dry-run] 已通过身份校验但不执行终止 PID=" + pid);
+                return true;
+            }
             var psi = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "taskkill.exe"), "/PID " + pid + " /T /F")
             {
                 UseShellExecute = false,
@@ -691,7 +696,8 @@ namespace MuseLaunchpad
                                 continue;
                             }
                             AppPaths.Log("INFO", "清理上次遗留的多开实例 PID=" + t.Pid);
-                            ForceStopOwned(p, t.StartTimeUtcTicks);
+                            if (!TryGracefulExit(p, FindWindowForPid(p.Id), 1500))
+                                ForceStopOwned(p, t.StartTimeUtcTicks);
                         }
                         catch { }
                     }

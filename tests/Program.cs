@@ -19,7 +19,7 @@ internal static class TestProgram
     static int Main()
     {
         Version v;
-        Check("parse v2.4.1", UpdatePolicy.TryParseTag("v2.4.1", out v) && v == new Version(2, 4, 1));
+        Check("parse v2.4.2", UpdatePolicy.TryParseTag("v2.4.2", out v) && v == new Version(2, 4, 2));
         Check("parse V1.2", UpdatePolicy.TryParseTag(" V1.2 ", out v) && v == new Version(1, 2));
         Check("reject prerelease suffix", !UpdatePolicy.TryParseTag("v2.4.1-beta", out v));
         Check("reject one-part tag", !UpdatePolicy.TryParseTag("v2", out v));
@@ -43,7 +43,7 @@ internal static class TestProgram
         Check("snooze is 24 hours", UpdatePolicy.SnoozeUntil(now) == now.AddHours(24));
 
         long t = now.Ticks;
-        Check("legacy record start time accepted", ProcessPolicy.StartTimeMatches(0, t));
+        Check("legacy record without start time rejected", !ProcessPolicy.StartTimeMatches(0, t));
         Check("missing actual start rejected", !ProcessPolicy.StartTimeMatches(t, 0));
         Check("same start accepted", ProcessPolicy.StartTimeMatches(t, t));
         Check("start rounding within 2s accepted", ProcessPolicy.StartTimeMatches(t, t + TimeSpan.TicksPerSecond));
@@ -58,6 +58,22 @@ internal static class TestProgram
         Check("sibling prefix collision rejected", !ProcessPolicy.IsOwnedRuntimeImage(@"C:\Temp\MuseDeck\runtime2\Muse.Root.exe", rt));
         Check("path traversal rejected", !ProcessPolicy.IsOwnedRuntimeImage(@"C:\Temp\MuseDeck\runtime\..\evil\Muse.Root.exe", rt));
         Check("empty image rejected", !ProcessPolicy.IsOwnedRuntimeImage("", rt));
+
+        // Close behavior: default never stops managed instances.
+        Check("close default hides to tray", ClosePolicy.Decide(2, false, false) == CloseDecision.HideToTray);
+        Check("close explicit but unconfirmed hides to tray", ClosePolicy.Decide(2, true, false) == CloseDecision.HideToTray);
+        Check("close explicit and confirmed stops all", ClosePolicy.Decide(2, true, true) == CloseDecision.StopAllAndExit);
+        Check("close with none warm exits launcher only", ClosePolicy.Decide(0, false, false) == CloseDecision.ExitLauncherOnly);
+        Check("close with none warm never stops all", ClosePolicy.Decide(0, true, true) == CloseDecision.ExitLauncherOnly);
+        Check("stop-all needs confirmation when warm", ClosePolicy.RequiresStopAllConfirmation(1, true));
+        Check("plain close needs no confirmation", !ClosePolicy.RequiresStopAllConfirmation(1, false));
+
+        // Termination gate: identity + explicit intent, fail closed on legacy.
+        Check("can terminate owned matching explicit", ProcessPolicy.CanTerminate(@"C:\Temp\MuseDeck\runtime\Muse.Root.exe", rt, t, t, true));
+        Check("cannot terminate without explicit intent", !ProcessPolicy.CanTerminate(@"C:\Temp\MuseDeck\runtime\Muse.Root.exe", rt, t, t, false));
+        Check("cannot terminate legacy record", !ProcessPolicy.CanTerminate(@"C:\Temp\MuseDeck\runtime\Muse.Root.exe", rt, 0, t, true));
+        Check("cannot terminate PID-reuse mismatch", !ProcessPolicy.CanTerminate(@"C:\Temp\MuseDeck\runtime\Muse.Root.exe", rt, t, t + TimeSpan.TicksPerSecond * 30, true));
+        Check("cannot terminate foreign image", !ProcessPolicy.CanTerminate(@"C:\Elsewhere\Muse.Root.exe", rt, t, t, true));
 
         Console.WriteLine("Result: " + passed + " passed, " + failed + " failed");
         return failed == 0 ? 0 : 1;

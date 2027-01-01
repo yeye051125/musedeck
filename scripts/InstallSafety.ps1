@@ -74,7 +74,11 @@ function Get-MuseDeckMarkerInfo {
     $raw = [IO.File]::ReadAllText($marker)
     $text = $raw.Trim()
     if ($text -ceq 'portable') {
-        $info.Owned = $true; $info.Legacy = $true; $info.Reason = 'legacy MuseDeck marker'
+        # Legacy markers carry no path binding, so they no longer prove
+        # ownership for destructive operations. install.ps1 may upgrade a
+        # legacy directory in place (writing the path-bound marker); the
+        # uninstaller refuses until that upgrade has happened.
+        $info.Owned = $false; $info.Legacy = $true; $info.Reason = 'legacy marker without path binding; run install.ps1 once to upgrade the marker'
         return $info
     }
     $lines = $raw -split "`r?`n"
@@ -111,6 +115,7 @@ function Assert-MuseDeckInstallTarget {
     $full = Assert-MuseDeckSafeInstallPath $InstallDir
     if (Test-Path -LiteralPath $full) {
         $info = Get-MuseDeckMarkerInfo $full
+        if ($info.Legacy) { return $full }
         if (-not $info.Owned) {
             $first = Get-ChildItem -LiteralPath $full -Force -ErrorAction SilentlyContinue | Select-Object -First 1
             if ($null -ne $first) { throw "Refusing to install into a non-empty directory not owned by MuseDeck ($($info.Reason)): $full" }
@@ -131,4 +136,47 @@ function Assert-MuseDeckNoReparsePoints {
     param([Parameter(Mandatory=$true)][string]$Path)
     $found = @(Get-ChildItem -LiteralPath $Path -Force -Recurse -ErrorAction Stop | Where-Object { ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0 })
     if ($found.Count -gt 0) { throw "Refusing recursive deletion: directory contains junctions or symbolic links: $($found[0].FullName)" }
+}
+
+function Assert-MuseDeckNoReparseChild {
+    # Refuse to write through a junction/symlink placed inside an owned
+    # install directory (runtime\, docs\, data\, switcher\ ...). The install
+    # root itself is checked by Assert-MuseDeckSafeInstallPath; this covers
+    # the children the installer copies into.
+    param([Parameter(Mandatory=$true)][string]$Path)
+    if (Test-Path -LiteralPath $Path) {
+        $item = Get-Item -LiteralPath $Path -Force
+        if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
+            throw "Refusing to write through a junction or symbolic link: $Path"
+        }
+    }
+    return $Path
+}
+
+function Assert-MuseDeckSwitcherTarget {
+    # The switcher directory gets an executable copied into it and shortcuts
+    # pointed at it, so it needs the same ownership discipline as the main
+    # install dir: new/empty, already containing the switcher, carrying our
+    # marker, or inside an owned MuseDeck install. Anything else is refused
+    # instead of silently writing into an unrelated non-empty folder.
+    param(
+        [Parameter(Mandatory=$true)][string]$SwitcherDir,
+        [string]$InstallDir = ''
+    )
+    $full = Assert-MuseDeckSafeInstallPath $SwitcherDir
+    if ($InstallDir -and (Test-MuseDeckPathWithin $full $InstallDir)) { return $full }
+    if (-not (Test-Path -LiteralPath $full)) { return $full }
+    Assert-MuseDeckNoReparseChild $full | Out-Null
+    if (Test-Path -LiteralPath (Join-Path $full '.musedeck-switcher') -PathType Leaf) { return $full }
+    if (Test-Path -LiteralPath (Join-Path $full 'MuseAccountSwitcher.exe') -PathType Leaf) { return $full }
+    $first = Get-ChildItem -LiteralPath $full -Force -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($null -eq $first) { return $full }
+    throw "Refusing to install the account switcher into a non-empty directory that is not owned by MuseDeck: $full"
+}
+
+function Write-MuseDeckSwitcherMarker {
+    param([Parameter(Mandatory=$true)][string]$SwitcherDir)
+    [IO.File]::WriteAllText((Join-Path $SwitcherDir '.musedeck-switcher'),
+        "MuseDeck-switcher-v1`r`n" + (Get-MuseDeckNormalizedPath $SwitcherDir) + "`r`n",
+        (New-Object Text.UTF8Encoding($false)))
 }

@@ -63,6 +63,7 @@ namespace MuseLaunchpad
         Rectangle normalBounds;
         bool placementDirty, selectionBarInit;
         bool closeSheetOpen, allowNativeClose, finalCleanupDone, openSheetAfterExpand;
+        bool exitStopsInstances;
         bool updateChecking, autoUpdatePrompted;
         double updateSpinner;
         string availableUpdateVersion;
@@ -234,7 +235,7 @@ namespace MuseLaunchpad
                 // All close routes (custom caption button, Alt+F4, taskbar/close messages) share one transition.
                 if (windowFx != WindowFx.Exit && windowFx != WindowFx.HideToTray && !closeSheetOpen)
                 {
-                    if (WarmCount > 0) OpenCloseSheet(); else BeginExitAnimation();
+                    if (WarmCount > 0) OpenCloseSheet(); else BeginExitAnimation(false);
                 }
                 return;
             }
@@ -441,7 +442,7 @@ namespace MuseLaunchpad
                 string action = pendingCloseAction; pendingCloseAction = null; closeSheetOpen = false; overlayAnim.Snap(0);
                 foreach (var v in views) v.Hover.Target = 0;
                 if (action == "tray") BeginHideToTray();
-                else if (action == "exit") BeginExitAnimation();
+                else if (action == "exit") BeginExitAnimation(true);
             }
             if (Visible && !state.MiniMode && !closeSheetOpen)
             {
@@ -523,9 +524,10 @@ namespace MuseLaunchpad
             AppPaths.Log("INFO", "最小化到托盘，在线=" + WarmCount);
         }
 
-        void BeginExitAnimation()
+        void BeginExitAnimation(bool stopInstances)
         {
             if (finalCleanupDone || windowFx == WindowFx.Exit) return;
+            exitStopsInstances = stopInstances;
             Rectangle from = Bounds; Rectangle to = from;
             if (WindowState == FormWindowState.Normal)
             {
@@ -544,8 +546,15 @@ namespace MuseLaunchpad
             // The window has already faded and shrunk; remove it from view before
             // synchronously stopping process trees so the final frame never hangs.
             Hide(); tray.Visible = false;
-            manager.StopAll();
-            AppPaths.Log("INFO", "多开框退出全部账号并关闭");
+            // Only an explicitly confirmed "exit all accounts" stops the
+            // managed Muse instances. A plain launcher exit leaves them
+            // running; they are re-adopted on next launch via the run record.
+            if (exitStopsInstances)
+            {
+                manager.StopAll();
+                AppPaths.Log("INFO", "多开框退出全部账号并关闭");
+            }
+            else AppPaths.Log("INFO", "多开框退出，未停止官方实例");
             Close();
         }
 
@@ -1332,7 +1341,20 @@ namespace MuseLaunchpad
         void ChooseCloseAction(string id)
         {
             if (!closeSheetOpen || pendingCloseAction != null) return;
+            // Stopping every managed instance is destructive and never the
+            // default: it needs a second, explicit confirmation (Cancel is
+            // the default button) before anything is terminated.
+            if (id == "exit" && ClosePolicy.RequiresStopAllConfirmation(WarmCount, true) && !ConfirmStopAll()) return;
             pendingCloseAction = id; overlayAnim.Target = 0;
+        }
+
+        bool ConfirmStopAll()
+        {
+            string msg = Loc.T(
+                "确定要退出全部 " + WarmCount + " 个官方 Muse 账号吗？\n\n正在工作的实例会被停止，未保存的输入或正在执行的任务可能中断。只想关掉多开框的话，请选「最小化到托盘」，账号会继续在线。",
+                "Exit all " + WarmCount + " official Muse account(s)?\n\nWorking instances will be stopped; unsaved input or running tasks may be interrupted. To only close MuseDeck, choose Minimize to tray instead and accounts stay online.");
+            return MessageBox.Show(this, msg, Loc.T("退出全部账号？", "Exit all accounts?"),
+                MessageBoxButtons.OKCancel, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.OK;
         }
 
         string HitTest(Point p)
@@ -1989,6 +2011,7 @@ namespace MuseLaunchpad
             if (closeSheetOpen)
             {
                 if (e.KeyCode == Keys.Escape) ChooseCloseAction("cancel");
+                else if (e.KeyCode == Keys.Enter) ChooseCloseAction("tray"); // safe default: keep instances running
                 e.Handled = true; e.SuppressKeyPress = true; return;
             }
             if (e.Control && e.KeyCode >= Keys.D1 && e.KeyCode <= Keys.D9)
@@ -2066,13 +2089,15 @@ namespace MuseLaunchpad
             trayMenu.Items.Add("最小化全部官方窗口", null, delegate { MinimizeAllWindows(); });
             trayMenu.Items.Add("诊断与状态…", null, delegate { RestoreFromTray(); var ign = ShowDiagnosticsAsync(); });
             trayMenu.Items.Add(new ToolStripSeparator());
-            trayMenu.Items.Add("退出全部账号", null, delegate { ExitAllFromTray(); });
+            trayMenu.Items.Add("退出全部账号…", null, delegate { ExitAllFromTray(); });
             Loc.Menu(trayMenu);
         }
 
         void ExitAllFromTray()
         {
-            if (Visible && windowFx != WindowFx.Exit) BeginExitAnimation();
+            if (ClosePolicy.RequiresStopAllConfirmation(WarmCount, true) && !ConfirmStopAll()) return;
+            exitStopsInstances = true;
+            if (Visible && windowFx != WindowFx.Exit) BeginExitAnimation(true);
             else FinalizeExit();
         }
 
@@ -2086,7 +2111,7 @@ namespace MuseLaunchpad
                 {
                     OpenCloseSheet();
                 }
-                else BeginExitAnimation();
+                else BeginExitAnimation(false);
                 return;
             }
             base.OnFormClosing(e);

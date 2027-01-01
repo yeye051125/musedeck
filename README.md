@@ -45,7 +45,7 @@ English UI includes card states, action buttons, footer, close confirmation shee
    install.ps1
    默认装到 %LOCALAPPDATA%\Programs\MuseDeck；若我明确指定其他目录，只能是该用户目录下的 Programs 子目录或非系统盘上的专用目录，不能是根目录、Windows、Program Files、用户目录本身或非空未归属目录。
 4. 程序和账号数据都留在所选安装目录。不要添加开机自启动，不要修改或卸载官方 Muse，不要上传或读取我的聊天内容、登录令牌和账号数据目录。
-5. 验证安装目录有 MuseWorkbench.exe、runtime\Muse.Root.exe、.portable-data 和 data 数据目录规划；验证桌面和开始菜单出现「MuseDeck」「Muse 账号切换」快捷方式；启动后确认 MuseWorkbench 进程响应、能看到主界面。
+5. 验证安装目录有 MuseDeck.exe、runtime\Muse.Root.exe、.portable-data 和 data 数据目录规划；验证桌面和开始菜单出现「MuseDeck」「Muse 账号切换」快捷方式；启动后确认 MuseDeck 进程响应、能看到主界面。
 6. 最后告诉我：怎么添加第二个账号、为什么登录必须由我本人在官方页面完成、以及关闭多开框时三个选项分别会发生什么。不要替我输入密码或完成验证码。
 ```
 
@@ -62,11 +62,11 @@ AI 负责的是**下载、构建、安装、排错和解释**。Muse 账号登�
 
 请按这个流程做：
 1. 先读取 https://github.com/yeye051125/musedeck/releases/latest 和仓库 README，告诉我当前版本、最新版本和这次更新了什么；不要凭印象猜版本。
-2. 找到本机现有安装。新版默认在 %LOCALAPPDATA%\Programs\MuseDeck，旧版可能装在 D:\AI\MuseDeck 或其他专用目录；可通过正在运行的 MuseWorkbench 进程路径或快捷方式目标确认。安装目录里有 .portable-data 时，账号数据在该目录的 data 子目录。不要删除或移动我的账号数据。
+2. 找到本机现有安装。新版默认在 %LOCALAPPDATA%\Programs\MuseDeck，旧版可能装在 D:\AI\MuseDeck 或其他专用目录；可通过正在运行的 MuseDeck 进程路径或快捷方式目标确认。安装目录里有 .portable-data 时，账号数据在该目录的 data 子目录。不要删除或移动我的账号数据。
 3. 把最新 Release 的 MuseDeck zip 和 SHA256SUMS.txt 下载到用户可写的临时更新目录。用 PowerShell Get-FileHash -Algorithm SHA256 计算 zip 哈希，与 SHA256SUMS.txt 中对应文件名的小写十六进制值逐字符比较；不一致、文件缺失或只有 zip 没有官方校验文件时立即停止，不运行任何下载文件。不要从第三方网盘或未知镜像下载。
 4. 更新前备份现有程序文件。让我先从 MuseDeck 托盘菜单选择「退出全部」，确认 MuseWorkbench 已退出；不要强杀官方 Muse，不要覆盖 data、profiles、backups、workbench.json 或登录令牌。
 5. 只更新程序本体、runtime-payload、文档和必要组件；不要删除或覆盖 data、profiles、backups、workbench.json、.portable-data。若发布说明要求运行时随官方 Muse 更新，先核对我的官方 Muse 版本与兼容要求，不确定就停下来告诉我。
-6. 启动新版并验证：MuseWorkbench 进程响应、主界面版本正确、账号数量不变、原有官方实例可唤回、日志没有 ERROR。最后汇报更新前后的版本，以及是否需要我重新登录。
+6. 启动新版并验证：MuseDeck 进程响应、主界面版本正确、账号数量不变、原有官方实例可唤回、日志没有 ERROR。最后汇报更新前后的版本，以及是否需要我重新登录。
 
 不要替我登录账号、输入密码或完成验证码，也不要把我的聊天内容、令牌或 data 目录上传到任何地方。
 ```
@@ -106,14 +106,14 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 `
   -InstallDir "D:\Apps\MuseDeck" -SwitcherDir "D:\Apps\MuseDeck\switcher"
 ```
 
-也可以从 [Releases](https://github.com/yeye051125/musedeck/releases/latest) 下载完整压缩包。**运行前先按下面步骤核对 SHA-256**，解压到用户可写目录后运行里面的 `install.ps1`。仓库里的 `dist\MuseWorkbench.exe` 是可直接运行的预构建程序；实际文件名仍是 `MuseWorkbench.exe`，MuseDeck 是产品名。
+也可以从 [Releases](https://github.com/yeye051125/musedeck/releases/latest) 下载完整压缩包。**运行前先按下面步骤核对 SHA-256**，解压到用户可写目录后运行里面的 `install.ps1`。仓库里的 `dist\MuseDeck.exe` 是可直接运行的预构建程序；程序文件名为 `MuseDeck.exe`（v2.4.2 起由旧名 `MuseWorkbench.exe` 改名，安装器会自动清理旧文件并迁移快捷方式，账号数据不动）。
 
 ### 下载校验（建议所有陌生人先做）
 
 每个正式 Release 同时上传 `SHA256SUMS.txt`。在 PowerShell 中核对下载的 zip：
 
 ```powershell
-$zip = ".\MuseDeck-v2.4.1.zip"                 # 改成实际下载路径
+$zip = ".\MuseDeck-v2.4.2.zip"                 # 改成实际下载路径
 $sums = ".\SHA256SUMS.txt"                    # 与 zip 放在一起
 $actual = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
 $expected = ((Get-Content -LiteralPath $sums | Where-Object { $_ -match [regex]::Escape([IO.Path]::GetFileName($zip)) }) -split '\s+')[0].ToLowerInvariant()
@@ -128,6 +128,12 @@ if (-not $expected -or $actual -ne $expected) { throw "SHA-256 mismatch - do not
 - **MuseDeck**：日常使用的多开管理器（中文名仍叫「Muse 多开框」）；
 - **Muse 账号切换**／桌面 **Muse**：添加账号、保存登录快照时使用的原切换器。
 
+
+> **关闭多开框不会杀账号（v2.4.2）**：点 X 时默认只是最小化到托盘，官方 Muse 实例继续在线；「退出全部账号」需要二次确认（默认按钮是取消），确认后才会停止它管理的实例。只退出多开框本身也不会停止任何实例，下次启动会自动接管。正在工作的实例请不要用「退出全部」强行结束，未保存输入或正在执行的任务可能中断。
+>
+> **测试隔离模式（默认关闭）**：`MUSEDECK_TEST_INSTANCE=<id>` 分离单实例标识，`MUSEDECK_DATA_ROOT` / `MUSEDECK_HOME` 隔离数据目录，`MUSEDECK_DRY_RUN_TERMINATION=1` 让终止只记日志不执行。假进程隔离测试见 `tests/run-fake-process-test.ps1`，全程不碰真实 Muse 进程。
+>
+> **CI 实况**：`.github/workflows/` 里的构建/测试/打包定义推送到 GitHub 默认分支后才会在 Actions 里运行；`ci-templates/` 是同内容镜像，供没有 workflow 权限时手动启用。发布包仍未做 Authenticode 签名，请先核对 `SHA256SUMS.txt`；运行时补丁仍只锁定官方 Muse `6.36.100.0`，官方升级后不要直接刷新运行时，等兼容验证。
 ## 第一次使用
 
 1. **打开「MuseDeck」**。如果这台电脑的原切换器里已经有账号，多开框会自动读取并导入，只复制新增账号的独立副本，不改原切换器。
@@ -225,7 +231,7 @@ if (-not $expected -or $actual -ne $expected) { throw "SHA-256 mismatch - do not
 
 ![发现新版本时的更新弹窗](docs/update-dialog-preview.png)
 
-### 安装、卸载与进程安全（v2.4.1）
+### 安装、卸载与进程安全（v2.4.2）
 
 - **安装目录护栏**：公开默认改为 `%LOCALAPPDATA%\Programs\MuseDeck`。`install.ps1` 只接受当前用户 `LocalAppData\Programs` 下的专用子目录，或非系统盘上的专用目录；拒绝盘符根目录、Windows、Program Files、ProgramData、用户目录本身、网络路径、符号链接／联接点，以及非空但无 MuseDeck 归属标记的目录。
 - **路径绑定标记**：`.portable-data` 现在记录产品标记和规范化的安装路径。旧版内容为 `portable` 的安装仍可升级，安装时会重写为新标记。
@@ -323,7 +329,7 @@ musedeck/
 ├─ build.ps1                # 用系统自带 csc 构建
 ├─ install.ps1              # 默认装到用户 Programs，带路径护栏，保留现有运行时
 ├─ uninstall.ps1            # 默认只移除程序；递归删除需归属校验和确认
-├─ dist/MuseWorkbench.exe   # 预构建程序
+├─ dist/MuseDeck.exe   # 预构建程序（v2.4.2 起改名，旧名 MuseWorkbench.exe）
 ├─ runtime-payload/         # 版本锁定的运行兼容补丁（见第三方说明）
 ├─ assets/                  # 图标、Logo、Windows App Runtime 安装包
 ├─ docs/                    # 实际界面预览与动效说明

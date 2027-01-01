@@ -1,0 +1,81 @@
+name: Build release assets
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing v* tag to build and publish
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout tagged source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}
+
+      - name: Verify tag matches app version
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = if ('${{ github.event_name }}' -eq 'workflow_dispatch') { '${{ inputs.tag }}' } else { '${{ github.ref_name }}' }
+          if ($tag -notmatch '^v\d+\.\d+\.\d+$') { throw "Invalid release tag: $tag" }
+          $src = Get-Content -Raw -LiteralPath 'src\UpdateService.cs'
+          if ($src -notmatch 'Version = "([0-9.]+)"') { throw 'App version not found in src/UpdateService.cs' }
+          if ("v$($Matches[1])" -ne $tag) { throw "Tag $tag does not match app version v$($Matches[1])" }
+          Write-Host "Tag $tag matches app version"
+
+      - name: Build and run tests
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & .\tests\run-tests.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & .\tests\run-fake-process-test.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Package and hash
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = if ('${{ github.event_name }}' -eq 'workflow_dispatch') { '${{ inputs.tag }}' } else { '${{ github.ref_name }}' }
+          $zip = "MuseDeck-$tag.zip"
+          $stage = Join-Path $env:RUNNER_TEMP "MuseDeck-$tag"
+          if (Test-Path $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          # Stage the worktree (including the freshly built dist/MuseDeck.exe),
+          # excluding VCS data, test build output and any local account data.
+          robocopy . $stage /E /XD .git bin data runtime backups /XF *.zip *.log /NFL /NDL /NJH /NJS /NP | Out-Null
+          if ($LASTEXITCODE -ge 8) { throw "staging failed (robocopy $LASTEXITCODE)" }
+          if (-not (Test-Path -LiteralPath (Join-Path $stage 'dist\MuseDeck.exe'))) { throw 'dist/MuseDeck.exe missing from package' }
+          Compress-Archive -Path $stage -DestinationPath $zip -Force
+          $zipHash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          $exeHash = (Get-FileHash -LiteralPath 'dist\MuseDeck.exe' -Algorithm SHA256).Hash.ToLowerInvariant()
+          @("$zipHash  $zip", "$exeHash  dist/MuseDeck.exe") | Set-Content -LiteralPath SHA256SUMS.txt -Encoding ascii
+          Write-Host "SHA256 $zipHash  $zip"
+          Write-Host "SHA256 $exeHash  dist/MuseDeck.exe"
+
+      - name: Publish GitHub Release with hash
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = if ('${{ github.event_name }}' -eq 'workflow_dispatch') { '${{ inputs.tag }}' } else { '${{ github.ref_name }}' }
+          $zip = "MuseDeck-$tag.zip"
+          gh release view $tag --json isDraft --jq .isDraft 2>$null | Out-Null
+          if ($LASTEXITCODE -eq 0) {
+            throw "Release $tag already exists; refusing to silently replace published assets. Bump the version instead."
+          }
+          gh release create $tag $zip SHA256SUMS.txt --verify-tag --title "MuseDeck $tag" --generate-notes
+          if ($LASTEXITCODE -ne 0) { throw 'gh release publish failed' }
