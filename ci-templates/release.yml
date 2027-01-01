@@ -57,6 +57,9 @@ jobs:
           # excluding VCS data, test build output and any local account data.
           robocopy . $stage /E /XD .git bin data runtime backups /XF *.zip *.log /NFL /NDL /NJH /NJS /NP | Out-Null
           if ($LASTEXITCODE -ge 8) { throw "staging failed (robocopy $LASTEXITCODE)" }
+          # robocopy exit 1 means "files copied" (success), but the runner
+          # propagates $LASTEXITCODE as the step exit code; reset it.
+          $global:LASTEXITCODE = 0
           if (-not (Test-Path -LiteralPath (Join-Path $stage 'dist\MuseDeck.exe'))) { throw 'dist/MuseDeck.exe missing from package' }
           Compress-Archive -Path $stage -DestinationPath $zip -Force
           $zipHash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
