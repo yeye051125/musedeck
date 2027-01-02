@@ -64,6 +64,19 @@ try {
     if (Test-Path -LiteralPath $junctionTarget) { Remove-Item -LiteralPath $junctionTarget -Recurse -Force }
 }
 
+# Legacy pre-2.4.2 install (no marker) is upgradeable in place.
+$legacyDir = Join-Path $programs ('MuseDeck-LegacyTest-' + [guid]::NewGuid().ToString('N'))
+try {
+    New-Item -ItemType Directory -Path (Join-Path $legacyDir 'runtime') -Force | Out-Null
+    Set-Content -LiteralPath (Join-Path $legacyDir 'MuseWorkbench.exe') -Value 'fake'
+    Throws 'legacy exe without runtime refused' { Assert-MuseDeckInstallTarget $legacyDir }
+    Set-Content -LiteralPath (Join-Path $legacyDir 'runtime\Muse.Root.exe') -Value 'fake'
+    Check 'legacy install target accepted' ([string]::Equals((Assert-MuseDeckInstallTarget $legacyDir), $legacyDir, [StringComparison]::OrdinalIgnoreCase))
+    Throws 'uninstall still refuses unmarked legacy dir' { Assert-MuseDeckOwnedDirectory $legacyDir }
+} finally {
+    if (Test-Path -LiteralPath $legacyDir) { Remove-Item -LiteralPath $legacyDir -Recurse -Force }
+}
+
 # Switcher directory ownership.
 $switcherDir = Join-Path $programs ('MuseDeck-SwitcherTest-' + [guid]::NewGuid().ToString('N'))
 try {

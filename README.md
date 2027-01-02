@@ -113,7 +113,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 `
 每个正式 Release 同时上传 `SHA256SUMS.txt`。在 PowerShell 中核对下载的 zip：
 
 ```powershell
-$zip = ".\MuseDeck-v2.4.2.zip"                 # 改成实际下载路径
+$zip = ".\MuseDeck-v2.4.3.zip"                 # 改成实际下载路径
 $sums = ".\SHA256SUMS.txt"                    # 与 zip 放在一起
 $actual = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
 $expected = ((Get-Content -LiteralPath $sums | Where-Object { $_ -match [regex]::Escape([IO.Path]::GetFileName($zip)) }) -split '\s+')[0].ToLowerInvariant()
@@ -312,7 +312,7 @@ musedeck/
 ├─ src/                     # 多开框 C# WinForms 源码
 │  ├─ Core.cs               # 状态模型、安装路径、旧切换器自动导入
 │  ├─ InstanceManager.cs    # 官方实例冷启动、唤回、退出诊断、窗口外层控制
-│  ├─ LauncherForm.cs       # 自绘界面、卡片、动效、关闭面板、托盘、快捷键
+│  ├─ LauncherForm*.cs       # partial files by responsibility (Accounts/Animation/Drawing/Input/Menus/Tray...)
 │  ├─ Dialogs.cs            # 圆角编辑／说明／诊断弹窗与过渡
 │  ├─ Maintenance.cs        # 配置备份恢复、版本检查
 │  ├─ UpdateService.cs      # GitHub Releases 自检更新、版本比较

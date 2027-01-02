@@ -1,5 +1,21 @@
 # Changelog
 
+## v2.4.3 - 2027-01-02 - LauncherForm split, legacy upgrade path
+
+- Structural refactor only: the 2,180-line `LauncherForm.cs` is split into
+  partial-class files by responsibility (Accounts, Animation, Lifecycle,
+  Drawing, DrawingCards, CloseSheet, Input, Actions, Menus, Tray,
+  DrawingHelpers). No behavior change; build.ps1 and the csproj already
+  glob `src\*.cs`.
+- Legacy upgrade fix: pre-2.4.2 installs (`MuseWorkbench.exe` beside the
+  isolated runtime, no ownership marker) are now recognized as upgradeable
+  in place instead of being refused as unowned directories.
+- Account-data migration: the installer copies existing LocalAppData state
+  (`MuseDeck` root, else legacy `MuseWorkbench` root) into
+  `<InstallDir>\data` before the marker switches the data root, and the
+  launcher itself falls back to the legacy root when the renamed root has
+  no state yet. Upgrading no longer starts with an empty account list.
+
 ## v2.4.2 — 2027-01-01 — Close-safety, guardrail residuals, naming
 
 ### Close behavior (the important one)

@@ -97,7 +97,14 @@ namespace MuseLaunchpad
             // Public installs keep account data on the chosen install drive.
             // Existing LocalAppData installs have no marker and keep their original data root.
             if (File.Exists(Path.Combine(InstallRootValue, ".portable-data"))) return Path.Combine(InstallRootValue, "data");
-            return Path.Combine(LocalData, "MuseDeck");
+            string current = Path.Combine(LocalData, "MuseDeck");
+            // Pre-2.4.2 installs kept state under LocalAppData\MuseWorkbench.
+            // If the renamed root has no state yet but the legacy root does,
+            // keep using the legacy root instead of starting empty.
+            string legacy = Path.Combine(LocalData, "MuseWorkbench");
+            if (!File.Exists(Path.Combine(current, "workbench.json")) &&
+                File.Exists(Path.Combine(legacy, "workbench.json"))) return legacy;
+            return current;
         }
 
         static string ResolveOldExe()

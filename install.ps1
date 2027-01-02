@@ -31,6 +31,23 @@ foreach ($child in @('runtime','docs','data','switcher')) {
     Assert-MuseDeckNoReparseChild (Join-Path $installDir $child) | Out-Null
 }
 Assert-MuseDeckNoReparseChild $target | Out-Null
+# Upgrade migration: pre-2.4.2 state lived in LocalAppData (MuseDeck root
+# for manual 2.4.2 swaps, MuseWorkbench root before that). The marker
+# switches the data root to <InstallDir>\data, so copy existing state
+# there first instead of starting with an empty account list. The
+# LocalAppData copy is left untouched as a fallback.
+$dataDir = Join-Path $installDir 'data'
+if (-not (Test-Path -LiteralPath (Join-Path $dataDir 'workbench.json'))) {
+    foreach ($legacyRoot in @((Join-Path $env:LOCALAPPDATA 'MuseDeck'), (Join-Path $env:LOCALAPPDATA 'MuseWorkbench'))) {
+        if (Test-Path -LiteralPath (Join-Path $legacyRoot 'workbench.json')) {
+            Write-Host "Migrating existing account data from $legacyRoot to $dataDir ..."
+            New-Item -ItemType Directory -Force -Path $dataDir | Out-Null
+            robocopy $legacyRoot $dataDir /E /COPY:DAT /DCOPY:DAT /XJ /R:2 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null
+            if ($LASTEXITCODE -ge 8) { throw "Could not migrate account data (robocopy $LASTEXITCODE)." }
+            break
+        }
+    }
+}
 Copy-Item -LiteralPath $built -Destination $target -Force
 # Upgrade migration: drop the pre-2.4.2 binary name from an owned install
 # directory. Account data under data\ is untouched.

@@ -9,7 +9,7 @@ namespace MuseLaunchpad
 {
     internal static class AppInfo
     {
-        public const string Version = "2.4.2";
+        public const string Version = "2.4.3";
         public const string RepoOwner = "yeye051125";
         public const string RepoName = "musedeck";
         public const string ReleasesPage = "https://github.com/yeye051125/musedeck/releases";

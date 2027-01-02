@@ -110,12 +110,21 @@ function Assert-MuseDeckOwnedDirectory {
     return $info
 }
 
+function Test-MuseDeckLegacyInstall {
+    # Pre-2.4.2 installs (MuseWorkbench.exe beside an isolated runtime,
+    # no ownership marker) are ours to upgrade in place.
+    param([Parameter(Mandatory=$true)][string]$InstallDir)
+    return (Test-Path -LiteralPath (Join-Path $InstallDir 'MuseWorkbench.exe') -PathType Leaf) -and
+           (Test-Path -LiteralPath (Join-Path $InstallDir 'runtime\Muse.Root.exe') -PathType Leaf)
+}
+
 function Assert-MuseDeckInstallTarget {
     param([Parameter(Mandatory=$true)][string]$InstallDir)
     $full = Assert-MuseDeckSafeInstallPath $InstallDir
     if (Test-Path -LiteralPath $full) {
         $info = Get-MuseDeckMarkerInfo $full
         if ($info.Legacy) { return $full }
+        if (-not $info.Exists -and (Test-MuseDeckLegacyInstall $full)) { return $full }
         if (-not $info.Owned) {
             $first = Get-ChildItem -LiteralPath $full -Force -ErrorAction SilentlyContinue | Select-Object -First 1
             if ($null -ne $first) { throw "Refusing to install into a non-empty directory not owned by MuseDeck ($($info.Reason)): $full" }
